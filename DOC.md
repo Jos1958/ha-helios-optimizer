@@ -483,7 +483,9 @@ The default value in Helios is 11.0 kW but you can change both the import and th
 
 ## Upgrade Helios Optimizer
 [Helios Optimizer - Upgrade](INSTALL.md#upgrade-helios-optimizer)
-<br>**Warning:** [After an HBC Upgrade](INSTALL.md#after-an-upgrade-of-home-battery-control-hbc)
+
+**Warning:** See the installation chapter [After an HBC Upgrade](INSTALL.md#after-an-upgrade-of-home-battery-control-hbc) 
+to learn what to do when you have installed a new version of HBC.
 
 ## Remove Helios Optimizer
 [Helios Optimizer - Remove](INSTALL.md#remove-helios-optimizer)
