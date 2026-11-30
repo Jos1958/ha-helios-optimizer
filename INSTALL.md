@@ -189,7 +189,7 @@ In previous versions (before v0.9.5) of the Helios Optimizer is was necessary to
   * Not supported yet (see Helios Calculator)
 
 ## Upgrade Helios Optimizer
-<br>Depending on the release(s) you may have to perform the following steps for updated files
+Depending on the release(s) you may have to perform the following steps for updated files
 <br>(do not forget to check earlier releases when you skip a release or just update all files):
 **Tip:** See the [Helios Optimizer Release Notes](RELEASE_NOTES.md) for a list of the **updated files** per Helios release.
 
@@ -209,6 +209,7 @@ Edit the Dashboard using the 'Raw Configuration Editor' and copy/paste the updat
   - Press [Deploy] after importing the flow!
 
 - **Restart** Home Assistant after the updates.
+  <br>Not all pyscript files are reloaded when replaced so a Home Assistant restart is required.
 
 ## Remove Helios Optimizer
 - **Backup**: Since you are going to remove items you may want to start with making a full backup of your Home Assistant configuration.
