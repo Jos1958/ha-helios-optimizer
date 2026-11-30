@@ -491,7 +491,7 @@ The default value in Helios is 11.0 kW but you can change both the import and th
 ## Frequently Asked Questions (FAQ)
 The following subjects are discussed in the Frequently Asked Questions Document of Helios Optimizer:
 - [Helios Installation Problems](docs/FAQ.md#helios-installation-problems)
-- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](docs/FAQ.md#behaviour-of-the-strategy-in-helios-optimizer)
+- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](docs/FAQ.md#behaviour-of-the-strategy-selection-in-helios-optimizer)
 - [Explain the Behaviour of the Helios Strategy (Flow) in HBC](docs/FAQ.md#behaviour-of-the-helios-strategy-flow-in-hbc)
 
 ## Release Notes

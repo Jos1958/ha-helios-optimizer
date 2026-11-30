@@ -9,7 +9,7 @@ You can enable this mode with a *button* at the top of the Helios Dashboard Tabs
 
 The following subjects are discussed in the FAQ:
 - [Helios Installation Problems](#helios-installation-problems)
-- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](#behaviour-of-the-strategy-in-helios-optimizer)
+- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](#behaviour-of-the-strategy-selection-in-helios-optimizer)
 - [Explain the Behaviour of the Helios Strategy (Flow) in HBC](#behaviour-of-the-helios-strategy-flow-in-hbc)
 
 
