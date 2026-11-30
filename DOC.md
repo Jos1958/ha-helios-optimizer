@@ -8,7 +8,7 @@
 - [Why use a Linear Programming Model](#why-use-a-linear-programming-model)
 - [Description](#description)
 - [How It Works: The Energy Model](#how-it-works-the-energy-model)
-- [How Helios selects a Strategy][#how-helios-selects-a-strategy]
+- [How Helios selects a Strategy](#how-helios-selects-a-strategy)
 - [Execution and Architecture](#execution-and-architecture)
 - [Helios Dashboard (Input and Output)](#helios-dashboard-input-and-output)
 - [Input Parameters](#input-parameters)
