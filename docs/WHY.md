@@ -1,5 +1,5 @@
 # Helios Optimizer - Why Linear Programming
-[Readme](../README.md) - [Documentation](../DOC.md) - [Waarom LP](WHY.md#waarom-lp-gebruiken-nl) - [FAQ](FAQ.md)
+[Readme](../README.md) - [Documentation](../DOC.md) - [Waarom LP](WHY.md#waarom-lp-gebruiken-nl) - [Strategy](STRATEGY.md) - [FAQ](FAQ.md) - [Install](../INSTALL.md) - [Release Notes](../RELEASE_NOTES.md) - [License](../LICENSE "GitHub Docs")
 <br>![Helios Optimizer](../images/HeliosOptimizerBanner.jpeg)
 
 # Why use LP (EN)?

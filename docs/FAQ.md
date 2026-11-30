@@ -1,11 +1,17 @@
 # HA Helios Optimizer - Frequently Asked Questions
-[Readme](../README.md) - [Documentation](../DOC.md) - [Why LP](WHY.md) - **FAQ** - [Install](../INSTALL.md) - [Release Notes](../RELEASE_NOTES.md) - [License](../LICENSE "GitHub Docs")
+[Readme](../README.md) - [Documentation](../DOC.md) - [Why LP](WHY.md) - [Strategy](STRATEGY.md) - **FAQ** - [Install](../INSTALL.md) - [Release Notes](../RELEASE_NOTES.md) - [License](../LICENSE "GitHub Docs")
 <br>![Helios Optimizer](../images/HeliosOptimizerBanner.jpeg)
 
 For some of the answers below you will need to use the **advanced sections** to configure the Helios Optimizer.
 Advanced Input and Output Sections are only *visible* when the **'Helios Insights Mode'** is enabled.
 You can enable this mode with a *button* at the top of the Helios Dashboard Tabs.
 *HBC* also has an 'Insights Mode' for the same purpose but these modes are *independent*.
+
+The following subjects are discussed in the FAQ:
+- [Helios Installation Problems](#helios-installation-problems)
+- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](#behaviour-of-the-strategy-in-helios-optimizer)
+- [Explain the Behaviour of the Helios Strategy (Flow) in HBC](#behaviour-of-the-helios-strategy-flow-in-hbc)
+
 
 ## Helios Installation Problems
 Always check the detailed [Installation Guide](../INSTALL.md) when you are having problems with the simple installation in the [README](../README.md) file.
@@ -55,8 +61,15 @@ Tips how to fix this issue completely are welcome.
 **Fix** the input parameters of the Helios Optimizer and press 'Start' to **recalculate** the optimal energy plan.
 After a succesfull optimization the graphs will be available again.
 
+## Behaviour of the Strategy Selection in Helios Optimizer
+**TIP:** Always study the **two graphs** of the Helios Optimizer **together** when trying to understand the strategy selection.
+Helios makes decisions based on the current situation (State of Charge of the Battery) and the forecast for the house usage and solar production.
+The **Helios Optimal Energy Plan Graph** displays these forecast and the decisions Helios has taken about the battery charge or discharge.
+The **Helios Prices and Strategy Plan Graph** displays which strategy is selected and the applicable prices at each step in the optimization period.
+Be aware that Helios does **NEVER** use the energy price as a selection mechanism. 
+It minimizes the **TOTAL** cost for the optimization period and usually this means buying a low price and selling at a high price 
+but this are **not** the rules that Helios follows.
 
-## Strange Behaviour of the Strategy in Helios Optimizer
 - **Unexpected Selling/Discharging** of Energy from the Battery to the Grid
 <br>The Model follows the rules you have set for the Maximum State of Charge of the Battery very strict.
 If the Battery SoC is above the SoC-Max then it will start selling at any price.
@@ -105,7 +118,7 @@ This value is calculated using a Helios Template but based upon the HBC/Marstek 
 
 ![Provider Selection](ProviderSelection.jpeg)
 
-## Strange Behaviour of the Helios Strategy (Flow) in HBC 
+## Behaviour of the Helios Strategy (Flow) in HBC 
 - **HBC Sub-strategy 'Stop' instead of 'Charge' or 'Sell'** is selected despite an active strategy in Helios
 <br>HBC always follows the limitations you have set in HBC despite what the Helios Optimizer has decided.
 HBC remains **fully responsible** for the battery management at **all** times.

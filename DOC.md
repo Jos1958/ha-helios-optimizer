@@ -1,5 +1,5 @@
 # Helios Optimizer - Documentation
-[Readme](README.md) - **Documentation** - [Why LP](docs/WHY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - [Release Notes](RELEASE_NOTES.md) - [License](LICENSE "GitHub Docs")
+[Readme](README.md) - **Documentation** - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - [Release Notes](RELEASE_NOTES.md) - [License](LICENSE "GitHub Docs")
 <br>![Helios Optimizer](images/HeliosOptimizerBanner.jpeg)
 
 ## Table of Content
@@ -8,6 +8,7 @@
 - [Why use a Linear Programming Model](#why-use-a-linear-programming-model)
 - [Description](#description)
 - [How It Works: The Energy Model](#how-it-works-the-energy-model)
+- [How Helios selects a Strategy][#how-helios-selects-a-strategy]
 - [Execution and Architecture](#execution-and-architecture)
 - [Helios Dashboard (Input and Output)](#helios-dashboard-input-and-output)
 - [Input Parameters](#input-parameters)
@@ -35,6 +36,7 @@
 - [Install Helios Optimizer](#install-helios-optimizer)
 - [Upgrade Helios Optimizer](#upgrade-helios-optimizer)
 - [Remove Helios Optimizer](#remove-helios-optimizer)
+- [Frequently Asked Questions (FAQ)](#frequently-asked-questions-faq)
 - [Release Notes](#release-notes)
 - [License](#license)
 
@@ -75,13 +77,16 @@ The optimization is based on a **Mathematical Model** and uses **Linear Programm
 The Model uses **SciPy**, a Python Scientific Computing Library, to solve the linear programming calculations.
 
 ## Overview
-![Helios Calculator](images/HeliosOverview.jpeg)
+![Helios Optimizer Overview Picture](images/HeliosOverview.jpeg)
 
 ## Why use a Linear Programming Model
 See [Why use Linear Programming?](WHY.md#why-use-lp-en) or [Waarom Lineair Programmeren gebruiken?](WHY.md#waarom-lp-gebruiken-nl).
 
 If you want to know more about the formulas used in the model and you can read dutch see: 
 [Optimale Energie Plan met LP](https://github.com/Jos1958/ha-helios-optimizer/blob/main/docs/OptimaleEnergiePlan_LP.md)
+
+## How Helios selects a Strategy
+See [Helios Optimizer - Battery Strategy Selection](docs/STRATEGY.md) for an explanation. 
 
 ## Description
 Helios calculates an optimized energy plan for a specified horizon (typically 2 days)
@@ -482,6 +487,12 @@ The default value in Helios is 11.0 kW but you can change both the import and th
 
 ## Remove Helios Optimizer
 [Helios Optimizer - Remove](INSTALL.md#remove-helios-optimizer)
+
+## Frequently Asked Questions (FAQ)
+The following subjects are discussed in the Frequently Asked Questions Document of Helios Optimizer:
+- [Helios Installation Problems](docs/FAQ.md#helios-installation-problems)
+- [Explain the Behaviour of the Strategy Selection in Helios Optimizer](docs/FAQ.md#behaviour-of-the-strategy-in-helios-optimizer)
+- [Explain the Behaviour of the Helios Strategy (Flow) in HBC](docs/FAQ.md#behaviour-of-the-helios-strategy-flow-in-hbc)
 
 ## Release Notes
 [Helios Optimizer - Release Notes](RELEASE_NOTES.md)
