@@ -14,12 +14,12 @@ This document describes how the **Helios Optimizer** determines the active Helio
 |  | `disch ≤ house demand + 100W` | `NOM` | `Self-consumption` | Discharging purely for household consumption (no grid export). | 
 | **Charging**  | `charge > solar surplus + 100W` **and** battery **not** empty | `Buy` | `Charge` | Buying power from the grid (for later sale or favorable rates). | 
 | (`bat_charge_kw ≥ 100W`) | `charge > solar surplus + 100W` **and** battery **is** empty | `Charge` | `Charge` | Forced charging to get above the minimum SoC limit. | 
-|  | `charge < solar surplus - 100W` | `Charge Solar` | `Charge PV` | Charging partially or exclusively with excess solar energy. | 
+|  | `charge < solar surplus - 100W` | `Charge Solar` | `Charge PV`| Charging partially or exclusively with excess solar energy. | 
 |  | `charge ≈ solar surplus` (within 100W) | `NOM` | `Self-consumption` | Charging to prevent unwanted grid export. | 
-| **Battery not active ,  grid active**  | Battery is empty (`battery_low`) + grid import | `NOM-C` | `Charge PV` | Only charge (discharging is not allowed due to empty battery) | 
+| **Battery not active ,  grid active**  | Battery is empty (`battery_low`) + grid import | `NOM-C` | `Charge PV (Zero export)` | Only charge (discharging is not allowed due to empty battery) | 
 | (\`net_grid_kw≥ 100W\`) | Battery is full (`battery_high`) + grid export | `NOM-D` | `Zero import` | Only discharge (charging is not allowed due to full battery). | 
-|  | Otherwise (disabled by optimizer) | `Standby` | `Standby / peak shave` | Battery intentionally in standby; grid power is cheaper or more efficient. | 
-| **No activity** (Idle state) | Battery is empty (`battery_low`) | `NOM-C` | `Charge PV` | Keep in standby focusing on zero-export when battery is empty. | 
+|  | Otherwise (disabled by optimizer) | `Standby` | `Standby (/ peak shave)` | Battery intentionally in standby; grid power is cheaper or more efficient. | 
+| **No activity** (Idle state) | Battery is empty (`battery_low`) | `NOM-C` | `Charge PV (Zero export)` | Keep in standby focusing on zero-export when battery is empty. | 
 |  | Battery is full (`battery_high`) | `NOM-D` | `Zero import` | Keep in standby focusing on zero-import when battery is full. | 
 |  | Battery is normal (not empty/full) | `NOM` | `Self-consumption` | Neutral status; battery steps in as soon as the power balance changes. | 
 
