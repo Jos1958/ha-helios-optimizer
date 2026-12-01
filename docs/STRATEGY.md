@@ -14,7 +14,8 @@ This document describes how the **Helios Optimizer** determines the active Helio
 |  | `disch ≤ house demand + 100W` | `NOM` | `Self-consumption` | Discharging purely for household consumption (no grid export). | 
 | **Charging**  | `charge > solar surplus + 100W` **and** battery **not** empty | `Buy` | `Charge` | Buying power from the grid (for later sale or favorable rates). | 
 | (`bat_charge_kw ≥ 100W`) | `charge > solar surplus + 100W` **and** battery **is** empty | `Charge` | `Charge` | Forced charging to get above the minimum SoC limit. | 
-|  | `charge < solar surplus - 100W` | `Charge Solar` | `Charge PV`| Charging partially or exclusively with excess solar energy. | 
+|  | `charge < solar surplus - 100W` | `Charge Solar` | `Charge PV`| Charge with Solar only: Battery is charging with solar power. Export only when maximum charge limit is reached. | 
+|  | `charge < charge max - 100W` | `Charge Limit` | `Charge PV`| Limited Charge with Solar: Battery is charging (less than max) and remainder is exported to the grid for a profit | 
 |  | `charge ≈ solar surplus` (within 100W) | `NOM` | `Self-consumption` | Charging to prevent unwanted grid export. | 
 | **Battery not active ,  grid active**  | Battery is empty (`battery_low`) + grid import | `NOM-C` | `Charge PV (Zero export)` | Only charge (discharging is not allowed due to empty battery) | 
 | (\`net_grid_kw≥ 100W\`) | Battery is full (`battery_high`) + grid export | `NOM-D` | `Zero import` | Only discharge (charging is not allowed due to full battery). | 
