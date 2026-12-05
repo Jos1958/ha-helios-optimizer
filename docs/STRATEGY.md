@@ -3,6 +3,7 @@
 <br>![Helios Optimizer](../images/HeliosOptimizerBanner.jpeg)
 
 This document describes how the **Helios Optimizer** determines the active Helios Battery Strategy and the corresponding Home Battery Control Sub-strategy  for each time step (`t`) based on calculated power flows and battery State of Charge (SoC).
+<br>**TODO:** Needs to be reviewed and updated after addition of new helios strategies (for better explanations). See als Strategy2.md which is also not complete!
 
 ## Strategy Determination Overview
 
@@ -11,18 +12,19 @@ This document describes how the **Helios Optimizer** determines the active Helio
 | **Past (before Now)** | `t < start_index` | `Skipped` | *N/A* | Steps in the past are skipped. | 
 | **Discharging**  | `disch > house demand + 100W` **and** battery **not** too full | `Sell` | `Sell` | Feeding power into the grid for profit/market value. | 
 | (`bat_disch_kw ≥ 100W`) | `disch > house demand + 100W` **and** battery **is** too full | `Discharge` | `Sell` | Forced discharging to get below the maximum SoC limit. | 
-|  | `disch ≤ house demand + 100W` | `NOM` | `Self-consumption` | Discharging purely for household consumption (no grid export). | 
+|  | `disch ≤ house demand + 100W` | `NOM-A` | `Self-consumption` | Discharging purely for household consumption (no grid export). | 
 | **Charging**  | `charge > solar surplus + 100W` **and** battery **not** empty | `Buy` | `Charge` | Buying power from the grid (for later sale or favorable rates). | 
 | (`bat_charge_kw ≥ 100W`) | `charge > solar surplus + 100W` **and** battery **is** empty | `Charge` | `Charge` | Forced charging to get above the minimum SoC limit. | 
-|  | `charge < solar surplus - 100W` | `Charge Solar` | `Charge PV`| Charge with Solar only: Battery is charging with solar power. Export only when maximum charge limit is reached. | 
-|  | `charge < charge max - 100W` | `Charge Limit` | `Charge PV`| Limited Charge with Solar: Battery is charging (less than max) and remainder is exported to the grid for a profit | 
-|  | `charge ≈ solar surplus` (within 100W) | `NOM` | `Self-consumption` | Charging to prevent unwanted grid export. | 
-| **Battery not active ,  grid active**  | Battery is empty (`battery_low`) + grid import | `NOM-C` | `Charge PV (Zero export)` | Only charge (discharging is not allowed due to empty battery) | 
+|  | `charge < charge max - 100W < solar surplus - 100W` | `Charge Limit` | `Charge PV`| Limited Charge with Solar: Battery is charging (less than max) and remainder is exported to the grid for a profit | 
+|  | `charge < solar surplus - 100W`                     | `Charge Solar` | `Charge PV`| Charge with Solar only: Battery is charging with solar power. Export only when maximum charge limit is reached. | 
+|  | `charge ≈ solar surplus` (within 100W) | `NOM-B` | `Self-consumption` | Charging to prevent unwanted grid export. | 
+| **Battery not active ,  grid active**  | Battery is empty (`battery_low`) + grid import | `NOM-CS` | `Charge PV (Zero export)` | Only charge (discharging is not allowed due to empty battery)  Charge with surplus Solar Power. | 
+|                                        | Battery is empty (`battery_low`) + grid import | `NOM-CN` | `Charge PV (Zero export)` | Only charge (discharging is not allowed due to empty battery). No Solar Power expected. | 
 | (\`net_grid_kw≥ 100W\`) | Battery is full (`battery_high`) + grid export | `NOM-D` | `Zero import` | Only discharge (charging is not allowed due to full battery). | 
 |  | Otherwise (disabled by optimizer) | `Standby` | `Standby (/ peak shave)` | Battery intentionally in standby; grid power is cheaper or more efficient. | 
-| **No activity** (Idle state) | Battery is empty (`battery_low`) | `NOM-C` | `Charge PV (Zero export)` | Keep in standby focusing on zero-export when battery is empty. | 
-|  | Battery is full (`battery_high`) | `NOM-D` | `Zero import` | Keep in standby focusing on zero-import when battery is full. | 
-|  | Battery is normal (not empty/full) | `NOM` | `Self-consumption` | Neutral status; battery steps in as soon as the power balance changes. | 
+| **No activity** (Idle state) | Battery is empty (`battery_low`) | `NOM-CZ` | `Charge PV (Zero export)` | Keep in standby focusing on zero-export when battery is empty. | 
+|  | Battery is full (`battery_high`) | `NOM-DZ` | `Zero import` | Keep in standby focusing on zero-import when battery is full. | 
+|  | Battery is normal (not empty/full) | `NOM-BZ` | `Self-consumption` | Neutral status; battery steps in as soon as the power balance changes. | 
 
 ## Detailed Explanation per Branch
 

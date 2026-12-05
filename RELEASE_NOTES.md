@@ -2,6 +2,27 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
+## 0.9.7 (2026-12-06) 
+- Added a log file to helios that saves for each run the high level values of the resulting payload
+- Added extra Helios Strategies and a related Explanation per Strategy
+- Use Self-consumption as the default HBC Sub-strategy
+- Added an explanation of the current strategy to the Helios Dashboard 
+- Adapted the Tooltip of the Helios Prices and Strategy Graph: Step, Prices, Strategies, SoC% (start-end) and a Strategy Explanation
+- Added support for 'sell' and 'market' prices in the HBC Price Data Source as supported in HBC+ 1.3 when using Grid Clock prices
+
+- **Updated files (ALL important Files are Updated!):** 
+  - All PyScript (*.py), including modules & helios_python folders!
+  - Dashboard (yaml), 
+  - Documentation (available online).
+- **Config:** helios_optimizer_config.json has renamed keys: 
+  * 'price_config'    to 'provider_defaults'
+  * 'price_providers' to 'providers'
+- **Not updated:** 
+  - Package (yaml), 
+  - Banner Files (jpeg), 
+  - Node-Red Helios Strategy Flow (json),
+- See For **upgrade instructions** see [Helios Optimizer Installation - Upgrade](INSTALL.md#upgrade).
+
 ## 0.9.6 (2026-11-28) Belgium Price Support, Solcast Support, Configuration File, 7 days and 30 min, New Module
 - Updated documentation for Upgrade and Remove (see INSTALL.md)
 - Adapted the Price Parsing to separate target_needs_vat into import_needs_vat and export_needs_vat (both for target prices, Belgium has no VAT on import/injectie)
