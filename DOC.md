@@ -238,6 +238,12 @@ Use the Custom Provider if your own provider and country are not available or wh
 In the near future the settings (energy tax, vat, markups and loss factors) of the Custom Provider will be customizable. 
 <br>See the [Frequenty Asked Questions](docs/FAQ.md) for a discussion about '**Prices** in Helios Optimizer are **not correct**'.
 
+- **Important** information when you are using **HBC+ with Grid Clock Prices**: 
+HBC only has a single price (usually the import) price available.
+However when you are using Grid Clock Prices in HBC+ then export (sell) and market prices will be available in HBC+ (from release 1.3 and higher).
+These additional prices are also stored in the **HBC Dynamic Price Data** and can be picked up by Helios directly.
+No further conversion is required in Helios and the Price Type and Price and Energy Provider values are not relevant anymore.
+
 - **Net Metering (Saldering 2026):** By Enabling Net Metering the Export Prices will include Energy Tax (this is only sensible as long as the Net Metering is applicable in the Netherlands, obsolete starting 2027)
   
 ### Battery Parameters

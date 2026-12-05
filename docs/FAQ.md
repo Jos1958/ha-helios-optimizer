@@ -107,6 +107,8 @@ This value is calculated using a Helios Template but based upon the HBC/Marstek 
   - Use the 'Timed/Dynamic' tab in HBC with 'Insights mode' enabled and **verify** the **HBC prices** in the 'Price marks visualisation' Table.
   - Use the 'Detailed Results' tab in Helios and **verify** the **Helios (import, export and market) prices** in the 'Optimal Energy Plan' Table.
   - Helios assumes as a default that the prices in HBC are **import** prices (including Energy Tax, VAT and provider Markup).
+  <br>If you are using HBC+ with Grid Clock prices then you should make sure that all prices in HBC+ (import, export/sell & market) are correct.
+  Helios will use the HBC+ as-is and does not do any further conversion!
   <br>You may have to change the **Price Type** in the Advanced parameters section to select **market** or **export** depending on the prices available in HBC.
   - Helios assumes that the Data Provider and the Energy Provider are the same as the **HBC Data Source**.
   <br>First try the **default** options and check out the resulting **Helios prices**.
