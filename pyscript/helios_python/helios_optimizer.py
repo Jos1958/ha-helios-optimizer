@@ -50,6 +50,7 @@
 #   2026-11-08: JR  v0.94c Added a Net Metering Option in the advanced parameters (only for dutch Salderingregeling in 2026) 
 #   2026-11-12: JR  v0.95  Adapted the release number to v0.9.5
 #   2026-11-20: JR  v0.96  Support for longer optimization periods (horizon of 3-7 days is allowed with a maximum of 644 steps (7 days x 24 hours x 4 steps of 15-min)
+#   2026-12-04: JR  v0.97  Added support for 'sell' (export) and 'market' prices from the HBC Price Data Source as supported in HBC+ 1.3 when using Grid Clock prices, in this case the Provider Profiles in Helios will not be needed 
 #
 #   Remark: For the full helios history see helios_main.py
 #   
@@ -81,7 +82,7 @@ except ImportError: # Mock Logger not found (hopefully we are running in Home As
 from helios_python.helios_common import * # Import the Pure Python Helios Common Functions    (used also by the Helios Main)
 from helios_python.helios_prices import * # Import the Pure Python Helios Energy Price Parser (used also by the Helios Main)
 
-HELIOS_VERSION      = "0.9.6"   # Current Helios Version (HBC Read-Only Version with Input Initialization based on helios version)
+HELIOS_VERSION      = "0.9.7"   # Current Helios Version (HBC Read-Only Version with Input Initialization based on helios version)
 HELIOS_CALC_NAME    = "Helios Optimizer Calc Plan"
 MINUTES_PER_HOUR    = 60.0      # Conversion factor (float) from hours to minutes
 SECONDS_PER_MIN     = 60.0      # Conversion factor (float) from minutes to seconds
@@ -147,18 +148,32 @@ MAX_DELTA_BALANCE   = 0.02      # Allow a difference in sum of balance variables
 # Strategy Constants for Helios and HBC
 POWER_100W = 0.1 # Significant Margin for Power (100 W = 0.1 kWh )
 PCT_0_1    = 0.1 # Significant Percentage       (0.1 %)
-HELIOS_STR_UNK  = 'Unknown'      # No Strategy determined yet 
-HELIOS_STR_SKIP = 'Skipped'      # No Strategy applicable for steps in the past (not used as current strategy)
-HELIOS_STR_SELL = 'Sell'         # Sell for a profit (Discharges the Battery) at high price
-HELIOS_STR_BUY  = 'Buy'          # Buy for a profit  (Charges    the Battery) at low  price
-HELIOS_STR_DIS  = 'Discharge'    # Discharge (when battery SOC is above Maximum)
-HELIOS_STR_CHG  = 'Charge'       # Charge    (when battery SOC is below Minimum) 
-HELIOS_STR_SOL  = 'Charge Solar' # Charge with Solar only (No charging from Grid)
-HELIOS_STR_NOM  = 'NOM'          # Prevent Import and Export by Discharging or Charging the Battery (Self Consumption)
-HELIOS_STR_NOMC = 'NOM-C'        # Zero Export, No Discharge of Battery (Battery Empty)
-HELIOS_STR_NOMD = 'NOM-D'        # Zero Import, No Charge of Battery    (Battery Full )
-HELIOS_STR_OFF  = 'Standby'      # No Activity (Standby, peak shaving may be applicable)
-HELIOS_STR_STOP = 'Stop'         # Stop the Battery (No Charge, Discharge or Peak Shave) - Currently not used by Helios
+
+HELIOS_STR_UNK  = 'Unknown'        # No Strategy determined yet 
+HELIOS_STR_SKIP = 'Skipped'        # No Strategy applicable for steps in the past (not used as current strategy)
+# Discharging:
+HELIOS_STR_SELL = 'Sell'           # Sell for a profit (Discharges the Battery) at high price
+HELIOS_STR_DISC = 'Discharge'      # Discharge (when battery SOC is above Maximum)
+HELIOS_STR_NOMA = 'NOM-A'          # Zero Import, Prevent Import Discharging the Battery (Self Consumption)
+# Charging:
+HELIOS_STR_BUY  = 'Buy'            # Buy for a profit  (Charges    the Battery) at low  price
+HELIOS_STR_CHRG = 'Charge'         # Charge    (when battery SOC is below Minimum) 
+HELIOS_STR_LIM  = 'Charge Limit'   # Charge with Solar only but Limited (No charging from Grid but lower then the Charge Maximum despite sufficient Solar)
+HELIOS_STR_SOL  = 'Charge Solar'   # Charge with Solar only (No charging from Grid)
+HELIOS_STR_NOMB = 'NOM-B'          # Zero Export , Prevent Export by Charging the Battery (Self Consumption)
+# 
+HELIOS_STR_NOMCS= 'NOM-CS'         # Zero Export , No Discharge of Battery (Battery Empty), Grid Activity >= 100W, Solar Forecasted 
+HELIOS_STR_NOMCN= 'NOM-CN'         # Zero Export , No Discharge of Battery (Battery Empty), Grid Activity >= 100W, No Solar Forecasted
+HELIOS_STR_NOMD = 'NOM-D'          # Zero Import , No Charge of Battery    (Battery Full ), Grid Activity >= 100W
+HELIOS_STR_STBY = 'Standby'        # No Grid Activity (Standby, peak shaving may be applicable)
+
+HELIOS_STR_NOMCZ= 'NOM-CZ'         # Zero Export , No Discharge of Battery (Battery Empty), No Grid Activity, (Solar or No Solar Forecasted)
+HELIOS_STR_NOMDZ= 'NOM-DZ'         # Zero Import , No Charge of Battery    (Battery Full ), No Grid Activity
+HELIOS_STR_NOMBZ= 'NOM-BZ'         # Zero Imp/Exp, Prevent Import and Export by Discharging or Charging the Battery (Self Consumption), No Grid Activity
+
+HELIOS_STR_STOP = 'Stop'           # Stop the Battery (No Charge, Discharge or Peak Shave) - Currently not used by Helios
+HELIOS_STR_INF  = 'Infeasible'     # Helios Optimizer did not find a solution (there will be no plan)
+HELIOS_STR_ERR  = 'Error'          # Helios Optimizer Failed                  (there will be no plan)
 
 STRATEGY_MAPPINGS_ATTR = 'strategy_mappings' # Attribute name of the Strategy Mappings from Helios Strategy to HBC Sub-strategy
 
@@ -169,22 +184,62 @@ HBC_SS_BUY  = 'Charge'           # For Helios Buy  and Charge
 HBC_SS_SOL  = 'Charge PV'        # For Helios Charge Solar or NOM-C (Zero Export)
 HBC_SS_NOM  = 'Self-consumption' # For Helios NOM
 HBC_SS_NOMD = 'Zero import'      # For Helios NOM-D 
-HBC_SS_SBY  = 'Standby / peak shave' # For Helios Standby 
+HBC_SS_STBY = 'Standby / peak shave' # For Helios Standby 
 HBC_SS_FS   = 'Full stop'        # For Helios Stop                                
 
+strategy_explained_table = {
+    HELIOS_STR_UNK  : "Unknown: No strategy has been defined yet.", 
+    HELIOS_STR_SKIP : "Skipped: Steps in the past are skipped.",
+
+    HELIOS_STR_SELL : "Sell for a Profit: Discharging the battery by <b>feeding</b> power into the grid (at a high price).",
+    HELIOS_STR_DISC : "(Forced) Discharging of the Battery: The State of Charge of the battery is <b>above</b> the maximum SoC limit.", 
+    HELIOS_STR_NOMA : "Self Consumption: The battery is <b>discharging</b> to cover household consumption (no grid export) (NOM-A).",
+
+    HELIOS_STR_BUY  : "Buy for a Profit: Charging the battery by <b>drawing</b> power from the grid (at a low price).",
+    HELIOS_STR_CHRG : "(Forced) Charging of the Battery: The State of Charge of the battery is <b>below</b> the minimum SoC limit.",  
+    HELIOS_STR_LIM  : "Limited Charge with Solar: The battery is charging (but <b>less than the maximum</b> charge limit) and the remaining energy is exported to the grid for a profit.", # Charge but not at max battery charge 
+    HELIOS_STR_SOL  : "Charge with Solar Only: The battery is charging with solar power, exporting to the grid only when the maximum charge limit of the battery is reached.",
+    HELIOS_STR_NOMB : "Self Consumption: The battery is charging with solar power. Nothing is exported to or imported from the grid (NOM-B).",
+
+    HELIOS_STR_NOMCS: "Zero Export (Battery <b>Empty</b>): Discharge is disabled (charge with <b>surplus</b> solar power</b>) (NOM-CS).", # No HBC Zero Export exists, but Charge PV is similar
+    HELIOS_STR_NOMCN: "Zero Export (Battery <b>Empty</b>): Discharge is disabled (<b>no solar</b> power expected) (NOM-CN).", # No HBC Zero Export exists, but Charge PV is similar
+    HELIOS_STR_NOMD : "Zero Import (Battery <b>Full</b>): Charge is disabled (discharge to cover household consumption) (NOM-D).", 
+    HELIOS_STR_STBY : "Standby: Battery intentionally <b>disabled</b>. Using grid power is currently cheaper (it is more efficient to use or sell the battery energy at a later moment).", # Standby, but peak shaving is allowed
+
+    HELIOS_STR_NOMCZ: "Zero Export (Battery <b>Empty</b>): Discharge is disabled (no grid activity expected) (NOM-CZ).", # Zero Export, but no Grid Activity
+    HELIOS_STR_NOMDZ: "Zero Import (Battery <b>Full</b>): Charge is disabled (no grid activity expected) (NOM-DZ).",
+    HELIOS_STR_NOMBZ: "Self Consumption (Battery <b>Normal</b>): Battery enabled (no grid activity expected) (NOM-BZ).",
+
+    HELIOS_STR_STOP : "Battery Stopped: All battery activity is disabled (STOP).", # Disable all Battery Activity (including Peak Shaving) - Not used in the Optimizer yet
+    HELIOS_STR_INF  : "Infeasible: The optimizer did not find a solution. Limitation(s) of the optimizer model are preventing it from finding a solution. Try adapting your grid and/or battery limits to resolve the situation.",
+    HELIOS_STR_ERR  : "Optimizer Failed: An error occurred while running the optimizer, or the input parameters are invalid. Check the solver message of the optimizer and try to resolve the issue."
+}
 strategy_mapping_table = {
-    HELIOS_STR_UNK : HBC_SS_UNK , 
-    HELIOS_STR_SKIP: HBC_SS_SKIP,
-    HELIOS_STR_SELL: HBC_SS_SELL,
-    HELIOS_STR_BUY : HBC_SS_BUY ,
-    HELIOS_STR_DIS : HBC_SS_SELL, 
-    HELIOS_STR_CHG : HBC_SS_BUY ,  
-    HELIOS_STR_SOL : HBC_SS_SOL ,
-    HELIOS_STR_NOM : HBC_SS_NOM ,
-    HELIOS_STR_NOMC: HBC_SS_SOL , # No HBC Zero Export exists but Charge PV is simular
-    HELIOS_STR_NOMD: HBC_SS_NOMD,
-    HELIOS_STR_OFF : HBC_SS_SBY , # Standby but peak shaving is allowed
-    HELIOS_STR_STOP: HBC_SS_FS  , # Disable all Battery Activity (including Peak Shaving) - Not used in the Optimizer yet)
+    HELIOS_STR_UNK  : HBC_SS_UNK , 
+    HELIOS_STR_SKIP : HBC_SS_SKIP,
+
+    HELIOS_STR_SELL : HBC_SS_SELL,
+    HELIOS_STR_DISC : HBC_SS_SELL, 
+    HELIOS_STR_NOMA : HBC_SS_NOM ,
+
+    HELIOS_STR_BUY  : HBC_SS_BUY ,
+    HELIOS_STR_CHRG : HBC_SS_BUY ,  
+    HELIOS_STR_LIM  : HBC_SS_SOL , # Charge but not at max battery charge 
+    HELIOS_STR_SOL  : HBC_SS_SOL ,
+    HELIOS_STR_NOMB : HBC_SS_NOM ,
+
+    HELIOS_STR_NOMCS: HBC_SS_SOL , # No HBC Zero Export exists but Charge PV is similar (Solar Expected)
+    HELIOS_STR_NOMCN: HBC_SS_SOL , # No HBC Zero Export exists but Charge PV is similar (No Solar Expected)
+    HELIOS_STR_NOMD : HBC_SS_NOMD,
+    HELIOS_STR_STBY : HBC_SS_STBY , # Standby but peak shaving is allowed
+
+    HELIOS_STR_NOMCZ: HBC_SS_SOL , # Zero Export but no Grid Activity
+    HELIOS_STR_NOMDZ: HBC_SS_NOMD,
+    HELIOS_STR_NOMBZ: HBC_SS_NOM ,
+
+    HELIOS_STR_STOP : HBC_SS_FS  , # Disable all Battery Activity (including Peak Shaving) - Not used in the Optimizer yet
+    HELIOS_STR_INF  : HBC_SS_NOM , # Fallback to Self consumption for infeasible 
+    HELIOS_STR_ERR  : HBC_SS_NOM , # Fallback to Self consumption for errors
 }
 
 # Helios Optimizer Calculate Plan with a return response 
@@ -258,17 +313,18 @@ def helios_optimizer_calc_plan(
 #   _LOGGER.info(f"{HELIOS_CALC_NAME} Started: Initial Performance Array='{PERFORMANCE_ARRAY_MS}'")
 
     # Set some default values if the value is still None
-    if (steps              == None): steps              = STEPS
-    if (step_size          == None): step_size          = STEP_SIZE        
-    if (start_step         == None): start_step         = STEP_ZERO       
-    if (max_grid_import_kw == None): max_grid_import_kw = MAX_GRID
-    if (max_grid_export_kw == None): max_grid_export_kw = MAX_GRID
-    if (import_price_fixed == None): import_price_fixed = IMPORT_PRICE_FIXED
-    if (export_price_fixed == None): export_price_fixed = EXPORT_PRICE_FIXED
-    if (house_power_fixed  == None): house_power_fixed  = HOUSE_POWER_FIXED  
-    if (max_time           == None): max_time           = MAX_TIME 
-    if (max_iterations     == None): max_iterations     = MAX_ITER
-    if (insight            == None): insight            = INSIGHT_STD
+    if (steps              is None): steps              = STEPS
+    if (step_size          is None): step_size          = STEP_SIZE        
+    if (start_step         is None): start_step         = STEP_ZERO       
+    if (max_grid_import_kw is None): max_grid_import_kw = MAX_GRID
+    if (max_grid_export_kw is None): max_grid_export_kw = MAX_GRID
+    if (import_price_fixed is None): import_price_fixed = IMPORT_PRICE_FIXED
+    if (export_price_fixed is None): export_price_fixed = EXPORT_PRICE_FIXED
+    if (house_power_fixed  is None): house_power_fixed  = HOUSE_POWER_FIXED  
+    if (max_time           is None): max_time           = MAX_TIME 
+    if (max_iterations     is None): max_iterations     = MAX_ITER
+    if (insight            is None): insight            = INSIGHT_STD
+    if (helios_config      is None): helios_config      = {} # Empty configuration
 
     try:
 #       _LOGGER.error(f"Net metering enabled3={net_metering_enabled}")
@@ -318,7 +374,7 @@ def helios_optimizer_calc_plan(
         timestamps , strategy_plan, hbc_sub_strat_plan = [], [], [] # Timestamps array for the optimization steps (length of 0 indicates that no optimization has been performed)) and Strategy Plan array
         house_for_plan, house_usg_plan, solar_for_plan, solar_prod_plan, grid_imp_plan, grid_exp_plan = [], [], [], [], [], []
         bat_charge_plan, bat_disch_plan, ev_plan, hp_plan, boil_plan = [], [], [], [], []
-        soc_pct_plan, soc_kwh_plan, step_costs, grid_costs = [], [], [], []
+        soc_pct_plan, soc_kwh_plan, prev_soc_pct_plan, prev_soc_kwh_plan, step_costs, grid_costs = [], [], [], [], [], []
 
         # ------------------------ PHASE ZERO B ----------------------------#
         # 0b. ARGUMENT VALIDATION, TIME LOGIC & AUTOMATIC START INDEX Calc  #    
@@ -866,7 +922,7 @@ def helios_optimizer_calc_plan(
         # strategy_plan         Calculate based upon power values
 
 #       test = 7 / 0 # Test an error in phase 7
-        if (res != None) and res.success: # Solution Found (not Infeasible)?
+        if (res is not None) and res.success: # Solution Found (not Infeasible)?
             current_soc_kwh  = soc_start_kwh if bat_enabled else 0.0                # Determine the Battery SoC in kWh     at the Start of the Optimization Run
             current_soc_pct  = (current_soc_kwh * PERCENTAGE_FACTOR) / capacity_kwh if bat_enabled else 0.0 # Determine the Battery SoC Percentage at the Start
             step_ts, step_index = base_ts, 0 # Start at 00:00 today
@@ -920,8 +976,8 @@ def helios_optimizer_calc_plan(
                     # bat_charge_kw and bat_disch_kw are the values used in the balance, the delta needs to be compensated for the charge and discharge efficiency, 
                     # The battery is less charged (* efficiency) and more discharged (/ efficiency) than the values used in the balance
                     delta_kwh = float(((bat_charge_kw * bat_charge_eff) - (bat_disch_kw / bat_disch_eff)) * delta_time) # JR2026-09-05: Calculate delta kWh (convert to float since bat_charge_kw and bat_disch_kw have np.float values)
-                    current_soc_kwh = max(0.0, min(capacity_kwh, current_soc_kwh + delta_kwh)) # Determine the Battery SoC in kWh     after the Current Step
-                    current_soc_pct = (current_soc_kwh  * PERCENTAGE_FACTOR) / capacity_kwh    # Determine the Battery SoC percentage after the Current Step # JR2026-09-13: No rounding necessary here (duplicate)
+                    current_soc_kwh  = max(0.0, min(capacity_kwh, current_soc_kwh + delta_kwh)) # Determine the Battery SoC in kWh     after the Current Step
+                    current_soc_pct  = (current_soc_kwh  * PERCENTAGE_FACTOR) / capacity_kwh    # Determine the Battery SoC percentage after the Current Step # JR2026-09-13: No rounding necessary here (duplicate)
                 else: # battery not enabled
                     current_soc_pct = 0.0
 
@@ -929,6 +985,8 @@ def helios_optimizer_calc_plan(
                 # 2026-09-05 JR: Float conversion removed and added to delta_kwh which is calculated (above) from the bat_charge_kw and bat_disch_kw np.array values
                 soc_kwh_plan.append(round(current_soc_kwh, ROUND_ENERGY_KWH)) 
                 soc_pct_plan.append(round(current_soc_pct, ROUND_ENERGY_PCT)) 
+                prev_soc_kwh_plan.append(round(previous_soc_kwh, ROUND_ENERGY_PCT)) 
+                prev_soc_pct_plan.append(round(previous_soc_pct, ROUND_ENERGY_PCT)) 
 
                 # Determine the (Battery) Strategy for the Step from the Power levels (for skipped steps strategy is 'Skipped')
                 if t < start_index: # Step in the Past?
@@ -949,9 +1007,9 @@ def helios_optimizer_calc_plan(
                             if not battery_too_high: # No High Battery? 
                                 strat = HELIOS_STR_SELL # Selling (for a profit) (hbc: 'Sell' Sell and Discharge are the same)
                             else: # Battery High!
-                                strat = HELIOS_STR_DIS # Discharge (to get below SOC Maximum) (hbc: 'Sell')
+                                strat = HELIOS_STR_DISC # Discharge (to get below SOC Maximum) (hbc: 'Sell')
                         else: # bat_discharge_kw <= net_house_demand + POWER_100W
-                            strat = HELIOS_STR_NOM # Charging to prevent Import (hbc: 'Self-consumption')
+                            strat = HELIOS_STR_NOMA # Discharging to prevent Import (hbc: 'Self-consumption')
 
                     # Charging the Battery:
                     # Todo/Question: When battery is charging and enough sun is available for maximum charge but battery is not charging at the maximum, what is the correct strategy (not Charge PV? but Charge xxx W?)
@@ -960,31 +1018,37 @@ def helios_optimizer_calc_plan(
                             if not battery_too_low: # No Low Battery?
                                 strat = HELIOS_STR_BUY # Buying (for Selling with profit later or Cheaper Grid Price than later) (hbc: 'Charge' Buy and Charge are the same)
                             else: # Battery Low 
-                                strat = HELIOS_STR_CHG # Charge (to get above SOC Minimum) (hbc: 'Charge')
+                                strat = HELIOS_STR_CHRG # Charge (to get above SOC Minimum) (hbc: 'Charge')
                         elif bat_charge_kw < net_solar_surplus_kw - POWER_100W: # Charging only with Sun Production?
-                            strat = HELIOS_STR_SOL # Charging Only With Solar (hbc: 'Charge PV'), Todo/Question: NOM might be better when the Sun unexpected disappears behind a cloud
-                        else: # bat_charge_kw ± net_solar_surplus_kw 
+                            if bat_charge_kw < max_bat_charge_kw - POWER_100W: 
+                                strat = HELIOS_STR_LIM # Limited charging despite sufficient solar surplus
+                            else:
+                                strat = HELIOS_STR_SOL # Charging Only With Solar (hbc: 'Charge PV'), Todo/Question: NOM might be better when the Sun unexpected disappears behind a cloud
+                        else: # bat_charge_kw = ± net_solar_surplus_kw 
                             # net_solar_surplus - POWER_100W < bat_charge_kw < net_solar_surplus + POWER_100W
-                            strat = HELIOS_STR_NOM # Charging to prevent Export (hbc: 'Self-consumption')
+                            strat = HELIOS_STR_NOMB # Charging to prevent Export (hbc: 'Self-consumption')
             
                     # No Battery Activity but there is Grid Activity:
                     # Todo/Question: No Significant Battery Activity can be caused by a Full or Empty Battery (should NOMC for empty and NOMD for full battery be used here aswell, see also no battery and grid activity)
                     elif abs(net_grid_kw) >= POWER_100W: # No Significant Battery Activity but Net Grid Activity is significant
                         if battery_low and (net_grid_kw > 0): # Grid Import due to low Battery?
-                            strat = HELIOS_STR_NOMC # Only Charge for Zero Export (Discharge is not possible for empty batttery) (hbc: 'Charge PV' HBC has no Zero Export)
+                            if sol_for_kw > 0: # Solar Forecasted?
+                                strat = HELIOS_STR_NOMCS # Only Charge for Zero Export (Discharge is not possible for empty batttery) (hbc: 'Charge PV' HBC has no Zero Export)
+                            else: # No solar expected so use a different description but the same strategy
+                                strat = HELIOS_STR_NOMCN # Do not use Charge Solar in the description (but use Charge PV in HBC since there is not Zero Export)!
                         elif battery_high and (net_grid_kw < 0): # Grid Export due to high Battery?
                             strat = HELIOS_STR_NOMD # Only Discharge for Zero Import (Charge is not possible for full battery) (hbc: 'Zero import')
                         else: # Grid Import or Export due to decision by the Optimizer to disable the battery for cost reasons (not for full or empty battery)!
-                            strat = HELIOS_STR_OFF # Standby Battery, Assume cost are lower when Grid is used instead of Battery (hbc: 'Standby / peak shave')
+                            strat = HELIOS_STR_STBY # Standby Battery, Assume cost are lower when Grid is used instead of Battery (hbc: 'Standby / peak shave')
 
-                    # No Battery Activity and No Grid Activity:
+                    # No Battery Activity and No Grid Activity (this will not often happen, only when there is no house demand or house demand is exactly equal to solar produced):
                     else: # No Significant Activity at All (both Net Grid and Net Battery are (almost) zero), Assume NOM(X) is the strategy
                         if battery_low: # Battery (almost) empty?
-                            strat = HELIOS_STR_NOMC # Only Charge for Zero Export (Discharge is not possible for empty batttery) (hbc: 'Charge PV' HBC has no Zero Export)
+                            strat = HELIOS_STR_NOMCZ # Only Charge for Zero Export (Discharge is not possible for empty batttery) (hbc: 'Charge PV' HBC has no Zero Export)
                         elif battery_high: # Battery (almost) full?
-                            strat = HELIOS_STR_NOMD # Only Discharge for Zero Import (Charge is not possible for full battery) (hbc: 'Zero import')
+                            strat = HELIOS_STR_NOMDZ # Only Discharge for Zero Import (Charge is not possible for full battery) (hbc: 'Zero import')
                         else : # Battery is not Low or Full
-                            strat = HELIOS_STR_NOM # Assume Null on the Meter (Battery becomes active when power balance changes) (hbc: 'Self-consumption')
+                            strat = HELIOS_STR_NOMBZ # Assume Null on the Meter (Battery becomes active when power balance changes) (hbc: 'Self-consumption')
                 
                 hbc_sub_strat = strategy_mapping_table.get(strat, None) # Convert the Helios (Battery) Strategy in a HBC Battery Sub-Strategy (None is the default but should not occur)
                 strategy_plan.append(strat)
@@ -996,7 +1060,7 @@ def helios_optimizer_calc_plan(
                     active_index         = t # start_index
                     active_ts            = step_ts
                     active_strategy      = strat
-                    active_hbc_sub_strat = hbc_sub_strat
+                    active_hbc_sub_strat = hbc_sub_strat # Warning: will be assigned again later (including the invalid and infeasible strategies)
 
                     # Keep the Active Power Values (for start_index) in Watt (from kW)
                     active_house_usg_w = K_FACTOR * house_usg_kw
@@ -1016,8 +1080,10 @@ def helios_optimizer_calc_plan(
                     active_hp_power_w   = K_FACTOR * hp_power_kw
                     active_boil_power_w = K_FACTOR * boil_power_kw
 
-                    active_soc_pct = current_soc_pct
-                    active_soc_kwh = current_soc_kwh
+                    active_soc_pct      = current_soc_pct
+                    active_soc_kwh      = current_soc_kwh
+                    active_prev_soc_pct = previous_soc_pct
+                    active_prev_soc_kwh = previous_soc_kwh
 
                 step_ts = step_ts + timedelta(minutes=step_size) # Timestamp for next step
                 step_index += 1 # next index
@@ -1138,8 +1204,8 @@ def helios_optimizer_calc_plan(
         error_stack = traceback.format_exc() # Retrieve the python error stack from traceback
         calc_result, calc_code = "Optimizer Exception", RC_OPTIMIZER_EXCEPTION
         _LOGGER.error(f"\n[{HELIOS_CALC_NAME}] Exception: {error_message}")
-        _LOGGER.error(f"Full Exception Message for [{HELIOS_CALC_NAME}]:")
-        _LOGGER.error(error_stack + "\n")        
+        _LOGGER.info(f"Full Exception Message for [{HELIOS_CALC_NAME}]:")
+        _LOGGER.info(error_stack + "\n")        
     
     t_current, t_start, phase_ms, total_ms = performance_count(t_current, t_start, 8) # Phase 8 time in msec
 
@@ -1153,7 +1219,16 @@ def helios_optimizer_calc_plan(
     max_bat_disch_w   = K_FACTOR * max_bat_disch_kw  if bat_enabled else 0.0
     max_grid_import_w = K_FACTOR * max_grid_import_kw
     max_grid_export_w = K_FACTOR * max_grid_export_kw
-  
+
+    if res is None: # No result from the solver
+       active_strategy = HELIOS_STR_ERR # An error occured in the input or during processing      
+    elif not res.success: # success if false
+       active_strategy = HELIOS_STR_INF # The Solver did not find a solution (Infeasible)
+    # else: # In all other cases an active strategy has already been set for the current step
+    
+    active_hbc_sub_strat = strategy_mapping_table  .get(active_strategy, None) # Convert the Helios (Battery) Strategy in an HBC Battery Sub-Strategy
+    active_explained     = strategy_explained_table.get(active_strategy, None) # Convert the Helios (Battery) Strategy in an explanation 
+
     stop_ts = datetime.now() # Stop of Service Execution (Current Time)
     a_b_net_w_rounded = round(active_bat_net_w, ROUND_POWER_W) # Pre-round the active_bat_net_w since it is used multiple times
     full_payload = {
@@ -1207,7 +1282,7 @@ def helios_optimizer_calc_plan(
         # Remark: Plan is in kW but Current is in Watt
         "current": { # for active_index and active_ts (see above)
             "battery_strategy"    : active_strategy, # Battery Strategy (current_strategy)
-            "hbc_sub_strategy"    : active_hbc_sub_strat,                                      # Active Strategy translated to a HBC Battery Sub Strategy to be used by the Helios Strategy Flow in HBC     
+            "hbc_sub_strategy"    : active_hbc_sub_strat,                                      # Active Strategy translated to a HBC Battery Sub Strategy to be used by the Helios Strategy Flow in HBC    
             "battery_net_power_w" : a_b_net_w_rounded,                                         # Net Battery Power in W: Charge is Positive (+), Discharge is Negative (-) (bat_net_w)
             "battery_power_w"     : abs(a_b_net_w_rounded),                                    # Battery Power in Watt is always positive (for Charging and Discharging), absolute value of net (bat_net_w)
             "battery_charge_w"    : (a_b_net_w_rounded   if (a_b_net_w_rounded > 0) else 0.0), # Charge    is only applicable when net battery power is positive (bat_net_w)
@@ -1257,6 +1332,8 @@ def helios_optimizer_calc_plan(
         "solver_exec_time_ms"     : exec_time  if (exec_time != None) else 0,
         "solver_iterations"       : res.nit     if (res != None) and (res.nit != None      ) else 0,
         "solver_message"          : res.message if (res != None) and (error_message is None) else error_message, # Use the solver message unless an error message is set 
+        "helios_strategy"         : active_strategy, # Active Helios Strategy (same as current.battery_strategy))
+        "strategy_explained"      : active_explained, 
 
         "insight"                 : insight,       # debug level
         "write_files"             : write_files,   # writing files (params (JSON), payload (JSON) and table(CSV) to output folder
@@ -1264,8 +1341,11 @@ def helios_optimizer_calc_plan(
         "error_trace"             : error_stack,   # exception stack, for debugging only
         "totals"                  : None,          # sum of arrays  , for debugging and validation only 
         "performance_ms"          : None,          # for debugging only
-        "plan"                    : {} # No plan added yet (Warning: Helios Graph and Table need the plan arrays)
+        "plan"                    : {}, # No plan added yet (Warning: Helios Graph and Table need the plan arrays)
     }
+    full_payload["strategy_explained_table"] = strategy_explained_table # Descriptions for information purposes (explaining the strategy to the user) 
+
+
     if (insight >= INSIGHT_SUM): # Sum Insight? -> Include Totals in Payload
         # Add the totals for debugging purposes:
         full_payload["totals"] = {
@@ -1305,6 +1385,8 @@ def helios_optimizer_calc_plan(
             "solar_production_kw" : solar_prod_plan,
             "strategy"            : strategy_plan,
             "hbc_sub_strat"       : hbc_sub_strat_plan,
+            "prev_soc_pct"        : prev_soc_pct_plan,
+            "prev_soc_kwh"        : prev_soc_kwh_plan,
             "soc_pct"             : soc_pct_plan,
             "soc_kwh"             : soc_kwh_plan,
             "grid_import_kw"      : grid_imp_plan,

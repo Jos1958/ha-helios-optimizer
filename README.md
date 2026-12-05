@@ -67,7 +67,7 @@ For **Upgrade Instructions** see [Helios Optimizer Installation - Upgrade](INSTA
 ## Roadmap (2026-2027)
 - **Additional Models:** **Profit Optimization** is implemented, Additional models are **Cost Optimization** and **Self Consumption**.
 - **House Usage History:"** Determine House Usage **Forecast** from House Usage **History**.
-- **Limit Power in HBC:** Currently HBC will start charging/discharging at full power (independent of the Helios advice)
+- **Limit Power in HBC:** Currently HBC will start charging/discharging at full power (independent of the Helios advice) (for HBC+)
 - **Device Support:** **EV** (highest priority), **Heat Pump**, and **Boiler** support (as **Deferrable** Devices).
 - **Modular Connectors:** Dedicated modules for **Energy Providers**, **Solar Forecasts**, Battery and Solar Inverter **Integrations**.
 - **Native HA Integration:** Pure Python Home Assistant **Custom Component** (HACS-ready), run without PyScript or external engines.
@@ -88,8 +88,8 @@ By enabling the Net Metering option the Optimizer Model will assume that Energy 
 - **Current Battery State** (Battery Capacity and Battery State of Charge) (From HBC)
 - **Battery Parameters** (SOC Target, Min, Max, Charge/Discharge Limit, Charge/Discharge Efficiency)
 - Grid **Import Prices** array (import price per step) or Source Price Data (From HBC)
-- Grid **Export Prices** array (export price per step) or Source Price Data (Derived from HBC)
-- Grid **Market Prices** array (market price per step) or Source Price Data (Derived from HBC)
+- Grid **Export Prices** array (export price per step) or Source Price Data (Derived from HBC or from HBC for Grid Lock)
+- Grid **Market Prices** array (market price per step) or Source Price Data (Derived from HBC or from HBC for Grid Lock)
 
 ## Optional deferrable loads (Future):
 - **Electric Vehicle** (EV) charging profile

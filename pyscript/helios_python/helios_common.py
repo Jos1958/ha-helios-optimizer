@@ -18,10 +18,18 @@
 #   2026-10-28: JR  v0.93  First public release with HBC Output (works together with Helios Strategy in HBC)
 #   2026-10-29: JR  v0.93a Fixed issue with initial empty helios version number entity (parse_version), empty version is now handled as 0.0.0, all applicable entities will be initialized in helios_services.py
 #   2026-11-27: JR  v0.96  Improved IO-handling (raw_*) and error handling, including raise_error option and combine folder with path, create folder when needed
-#
+#   2026-11-30: JR  v0.97  Extended convert_dictoflists_to_listofdicts to support empty columns and or None values
+#   2026-11-30: JR: v0.97  Reorganized the raw_append_message (before the raw_text_writer), added a max_size parameter, a header line and a message count, conditional header depending on message count 
+#   2026-11-30: JR: V0.97  Added a log file to helios that saves for each run the high level values of the payload and the length of the dictionaries, uses the new functions (max_size, count, header) of the raw_append_message
+#   2026-11-30: JR: v0.97  Reorganized the raw_append_message (before the raw_text_writer), added a max_size parameter, a header line and a message count, conditional header depending on message count 
+#   2026-11-30: JR  v0.97  Adapted the optimizer with extra strategies values to be able to distinguish between all model results
+#   
 #   Remark: For the full helios history see helios_main.py
 #   
 # Warning: In Visual Studio this module exists in the helios_python folder of the Helios Optimizer Project and in Home Assistant in the /config/pyscript/helios_python folder.
+
+from re import I
+
 
 IMPORTS_FAILED2 = False
 try:
@@ -284,6 +292,13 @@ def is_float(value):
     except: # conversion failed
         return False # Not a float
 
+def parse_float_value(value: str):
+    """Parse a string value to the appropriate float or string type."""
+    if is_float(value):
+        return float(value)
+    else:
+        return value
+
 # Format the datetime using a format string:
 def datetime_string(dt: datetime = datetime.now(), dt_format: str = HA_TS_FORMAT): return dt.strftime(dt_format)
 def datetime_short (dt: datetime = datetime.now(), dt_format: str = HA_TS_SHORT ): return datetime_string(dt, dt_format)
@@ -540,19 +555,33 @@ def generate_forecast_for_distribution(total_usage: float, usage_distr: any, exp
 
 # Compare difference between 2 Lists using the List INDEX to compare
 # Remark: In the difference structure a index starting at 1 (instead of 0) is used!
-# WARNING: For now nesting in lists is not supported!
-def list_index_diff(old_list1, new_list2, path = None):
+# WARNING: For now nesting in lists is not supported for dictionaries (only for lists)!
+def list_index_diff(old_list1, new_list2, path = None, max_float_diff: float  = None):
 #   _LOGGER.warning("Comparing Index List" + (f" for {path}:" if path else ":"))
 #   _LOGGER.warning(f"Comparing2 list:\n{list1}\n{list2}")
     diff = {}
     max_len = max(len(old_list1), len(new_list2))
     for i in range(max_len):
-        if i >= len(new_list2): # not in new_list2:
+        if i >= len(new_list2): # Is the value not in the new_list2?
             diff[i+1] = ("Removed from List", old_list1[i])
-        elif i >= len(old_list1): # not in old_list1
+        elif i >= len(old_list1): # Is the value not in old_list1?
             diff[i+1] = ("Added in List", new_list2[i])
-        elif old_list1[i] != new_list2[i]:
-            diff[i+1] = ("Changed List Value", old_list1[i], "->", new_list2[i])
+        elif isinstance(old_list1[i], list) and isinstance(new_list2[i], list): # Are this list values?
+            prefix = f"{path}-list" if (path != None) else f"list"
+            nested_list = list_index_diff(old_list1[i], new_list2[i], path=prefix, max_float_diff=max_float_diff)
+            if nested_list:
+                diff[i+1] = nested_list
+        elif old_list1[i] != new_list2[i]: # Are values not equal?
+            old_value1, new_value2 = old_list1[i], new_list2[i] # Copy the old and new values from the list
+            # For float values we accept a very small difference when a float difference is specified:
+            if max_float_diff is not None and isinstance(old_value1, float) and isinstance(new_value2, float): # Both Float and Max Float Difference specified
+                float_diff = round(abs(old_value1 - new_value2), 8)
+                if (float_diff > max_float_diff):
+                    diff[i+1] = ("Changed List Float Value", old_value1, "->", new_value2)
+                else: # Very small float difference will be ignored
+                    _LOGGER.warning(f"[{HELIOS_COMMON_NAME}-List-Index-Diff]: Ignored very small {round(float_diff, 8)} float difference")
+            else: # Not floats (just report the difference)
+                diff[i+1] = ("Changed List Value", old_value1, "->", new_value2)
 #   if diff != {}: _LOGGER.debug(diff)
     return diff
 
@@ -614,8 +643,8 @@ def len_diff_levels(differences: list = None) -> int:
     return count # return length of the dict1 (including sub-levels)
 
 # Format a log message with an optional timestamp and an optional new line
-def format_log_message(message: str, add_ts: bool = True, add_nl: bool = True) -> str:
-    timestamp = '' if not add_ts else datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + ' '
+def format_log_message(message: str, add_ts: bool = True, add_nl: bool = True, separator: str = ' ') -> str:
+    timestamp = '' if not add_ts else datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S") + separator
     newline   = '' if not add_nl else "\n"
     return f"{timestamp}{message}{newline}" # formatted the message with an optional timestamp and an optional new line
 
@@ -656,22 +685,91 @@ def convert_json_to_dict(json_str: str, raise_error: bool = False) -> dict:
 
 # Convert a Dictionary of Lists (e.g. Energy Plan) into a list of rows (each row is a dictionary of fields in the row)
 # This conversion is needed to save an energy plan (list of variables with values for each step) into a csv file
-def convert_dictoflists_to_listofdicts(data_dict: dict[list], column_delimiter = ';') -> list[dict]:
+def convert_dictoflists_to_listofdicts_old(data_dict: dict[list], column_delimiter = ';', suppress_empty: bool = True) -> list[dict]:
     # All keys that do not have a value of None (The value is none when the list of step values is not available)
     # e.g. { timestamp[..], 'strategy': [..], ev_charge_kw: None, 'boiler_charge_kw': [..] } -> ['timestamp', 'strategy', 'boiler_charge_kw']
-    headers = [key for key, val in data_dict.items() if (val != None)] # Only the array keys which have an array
+    headers = [key for key, val in data_dict.items() if (suppress_empty is False) or (val != None)] # Only the array keys which have an array
 
 #   # Swap the columns and rows (but only when the column has content): dict[list] -> list[dict]
     # e.g. { timestamp['2026-09-08 12:00', '2026-09-8 12:15'], 'strategy': ['sell', 'charge'], ev_charge_kw: None } -> [{'timestamp': '2026-09-08 12:00', 'strategy': 'sell'}, {'timestamp': '2026-09-08 12:15', 'strategy': 'charge'}]
     dict_rows = [
         dict(zip(headers, row_values)) 
         for row_values in itertools.zip_longest(
-            *[list(val) for val in data_dict.values() if (val != None)],
+            *[list(val) for val in data_dict.values() if  (suppress_empty is False) or (val != None)],
             fillvalue=None  # Fills shorter arrays with None
         )
     ]
 
     return (headers, dict_rows) # Return the headers and the d
+
+def convert_dictoflists_to_listofdicts(data_dict: dict, suppress_empty: bool = True, default_value=None) -> tuple[list, list[dict]]:
+    """
+    Convert a dictionary of lists into a header list and a list of row dictionaries.
+    When suppress_empty is False, columns with None or empty lists are kept
+    and filled with default_value.
+    """
+    # Guard against empty or invalid input so nothing downstream fails
+    if not isinstance(data_dict, dict) or not data_dict: return ([], []) # return an empty header and row list
+
+    # Determine max row count across non-empty sequences
+    # Find the longest list/tuple so empty/None columns can match the row count
+    # default=0 prevents max() from crashing if there are no sequences    
+    max_len = max( (len(val) for val in data_dict.values() if isinstance(val, (list, tuple))), default=0)
+
+    headers, columns = [], []
+    for key, val in data_dict.items():
+        # A column has actual data only if it is not None and not an empty list/tuple
+        has_values = val is not None and not (isinstance(val, (list, tuple)) and len(val) == 0)
+
+        # Skip empty/None columns when suppress_empty is True; keep them when False
+        if suppress_empty and not has_values: continue # Next key
+        headers.append(key) # Found a new key/column
+
+        if val is None or (isinstance(val, (list, tuple)) and len(val) == 0):
+            # Repeat default_value so this column stays present in every row
+            # Create a dummy column filled with default_value for every row.
+            # Without this, zip_longest would either crash on list(None) or leave an empty list [] with zero items.            
+            columns.append([default_value] * max_len) # Append a dummy column (created with max_len (for each row) X missing_data)
+        else:
+            columns.append(list(val)) # Append the existing row
+
+    # *columns unpacks each column list as a separate argument to zip_longest:
+    # zip_longest(col_a, col_b, col_c, fillvalue=default_value)
+    # Each iteration yields one tuple containing the N-th item from every column.
+    dict_rows = [
+        # Pair each header name with its corresponding cell value for this row
+        dict(zip(headers, row_values))
+        for row_values in itertools.zip_longest(*columns, fillvalue=default_value)
+    ]
+
+    return (headers, dict_rows)
+
+def convert_dict_to_csv_line(data: dict, option: str = "value", column_delimiter: str = ", ", kv_separator: str = ": ",) -> str:
+    """
+    Read top-level dictionary entries and return them as a delimited string.
+    For dict, list, set, and tuple values, only their length is included.
+    Options: key=include only the key (for a header), value=include only the value, both=include key and value (key: formatted_value)
+    """
+    parts, length_types = [], (dict, list, set, tuple) # Initialize parts and define types whose length is reported
+
+    # Return an invalid dictionary message if input is not a dictionary
+    if not isinstance(data, dict): return "Invalid Dictionary"
+
+    # For each key in the Dictionary:
+    for key, value in data.items():
+        if option == "key": # Append only the key (building a header)
+            # Include only the key
+            parts.append(str(key))
+        else: # Not a key use format the value
+            formatted_value = len(value) if isinstance(value, length_types) else value
+            if option == "value": # append "formatted_value"
+                # Convert collection types to their length, otherwise keep the value
+                parts.append(str(formatted_value))
+            else: # "both" or any other option: append "key: formatted_value"
+                # Default to "both" for any value other than "key" or "value"
+                parts.append(f"{key}{kv_separator}{formatted_value}")
+
+    return column_delimiter.join(parts)
 
 #################################################################################################
 #### WARNING: Following File Functions cannot be executed in the main loop in Home Assistant ####
@@ -689,20 +787,36 @@ def exist_file(path: str, folder: str = None) -> bool:
 # By calling these functions using an executor the function will run on a separate thread so that the HA loop does not block.
 # The function has been placed on purpose on top of the py file (see google gemini conversation) to activate the compile decorator.
 # The pyscript compile decorator forces pyscript to compile the function as standard python (instead of HomeAssistant python with access to HA states) since this is mandatory in an executor.
-# Raw file writer appends a text to a file. 
+
+# Raw file writer appends a message (text) to a file. 
+# A header will be written when the message counter is 1 (or 0 which is the default) and a header is provided.
+# Make sure to increase the line counter for every append when the header needs to be written only once (and start the message counter with 1)
+# If a header is provided and the line counter is not provided then the header will always be written (since the default message counter is 0)
+# If append is False then the file will always be replaced with the new message (and optional header), the default is True (append to the file)
 # @pyscript_compile # Not needed anymore since the helios_common.py is now in /pyscript/helios_python/ (pure python) folder and not in the /pyscript/ or /pyscript/modules/ (pyscript) folders, it is compiled and imported  
-def raw_text_writer(path: str, text: str, folder: str = None, newline = "", encoding = "utf-8") -> int:
+def raw_append_message(path: str, msg: str, hdr: str = None, folder: str = None, newline = "", encoding = "utf-8", max_size: int = None, msg_counter: int = 0, append: bool = True) -> int:
     char_count = 0
     try:
         # 'a' is for append, existing file are opened for writing at the end of the file. If the file does not exist, it will be created.
 #       with open(path, "a", newline="", encoding="utf-8") as f: # Open for append ("a")
-        with raw_open_file_for_append(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for append ("a")
-            char_count = f.write(text) # append the text to the file but do not yet close
+        if append and (max_size is None or raw_file_size(path, folder) < max_size): # Append and File is not yet too large
+            with raw_open_file_for_append(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for append ("a")
+                if hdr and msg_counter <= 1: # Header available and message counter is 1 (or 0)
+                    char_count += f.write(hdr) # For a low message counter: Append the Header to the file
+                char_count += f.write(msg) # Append the message to the file but do not yet close
+
+        else: # Not Append or File has become too large (replace and start again)
+            _LOGGER.warning(f"[{HELIOS_COMMON_NAME}-Raw-Append-Msg] Max File Size {max_size} reached for '{path}'!") 
+            with raw_open_file_for_replace(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for append ("a")
+                if hdr: # Header available (since we restarted the file always write the header when available)
+                    char_count += f.write(hdr) # Write the header to the file
+                char_count += f.write(msg) # Write the message to the file but do not yet close
+
     except Exception as e:
-        # log.error is not allowed within an executor, warning: this log message does not have the ERROR level (enable logging with info level) 
 #       log.error(f"Pyscript Log Error: Could not write to log file {path}: {e}") # Not possible in an executor, log is unknown!
 #       print(f"Pyscript Log Error: Could not write to file {path}: {e}")         # Python print is not visible in Home Assistant
-        _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-Text-Writer] Exception for '{path}': {repr(e)}!") 
+        _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-Append-Msg] Exception for '{path}': {repr(e)}!") 
+        char_count = 0
 
     return char_count # Number of characters written (0 when failed)
 
@@ -716,6 +830,7 @@ def raw_file_writer(path: str, content: str, folder: str = None, newline = "", e
         with raw_open_file_for_replace(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for replace ("w")
             char_count = f.write(content) # replace the content of the file with the new text
             f.close() # close the file to ensure the content is written to disk
+
     except PermissionError as e:
         error_message = repr(e)
         _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-File-Writer] Permission Exception for '{path}': {error_message}!\n{PERMISSION_WARNING}")
@@ -723,6 +838,80 @@ def raw_file_writer(path: str, content: str, folder: str = None, newline = "", e
         _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-File-Writer] Exception for '{path}': {repr(e)}!") 
     
     return char_count # Number of characters written (0 when failed)
+
+# Raw list writer writes the content to a file (in replace or append mode)
+# Content can be a string, a list of strings or a list of lists of strings
+# A list of lists is converted to a string with the specified column delimiter (default is ';')
+# If anything else is in the content then it is converted to a string
+# Return character count written
+def raw_list_writer(path: str, content: list, folder: str = None, replace: bool = True, newline = "", encoding = "utf-8", add_nl: bool= True, column_delimiter: str = ';') -> int:
+    char_count = 0
+    try:
+        if replace:
+            open_file = raw_open_file_for_replace(path, folder=folder, newline=newline, encoding=encoding) # Open for replace ("w")
+        else:
+            open_file = raw_open_file_for_append(path, folder=folder, newline=newline, encoding=encoding) # Open for append ("a")
+        with open_file as f:
+            if isinstance(content, list):
+                for line in content:
+                    if isinstance(line, list):
+                        line_str = column_delimiter.join(str(nbr) for nbr in line)
+                    else: # str or convert to a string
+                        line_str = str(line)
+                    if add_nl: 
+                        line_str += "\n"
+                    char_count += f.write(line_str) # write the line to the file
+            else: # assume it is a single str
+                line_str = str(content) 
+                if add_nl: 
+                    line_str += "\n"
+                char_count += f.write(line_str) # write the line to the file
+
+        #   f.close() # close the file to ensure the content is written to disk (with closes the file already)
+    
+    except PermissionError as e:
+        error_message = repr(e)
+        _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-List-Writer] Permission Exception for '{path}': {error_message}!\n{PERMISSION_WARNING}")
+    except Exception as e:
+        _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-List-Writer] Exception for '{path}': {repr(e)}!") 
+    
+    return char_count # Number of characters written (0 when failed)
+        
+# Raw list reader reads the content of a file and returns the content as a list of rows
+# Each row is a list of values (split by the specified column delimiter, default is ';')
+def raw_list_reader(path: str, folder: str = None, newline = "", encoding = "utf-8", column_delimiter: str = ';', split_row: bool = True, raise_error: bool = False) -> list:
+    rows, error_msg = None, None
+    try:
+        with raw_open_file_for_read(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for read ("r")
+            rows = [] # Initialize an empty list to hold the rows
+            while line := f.readline(): # Walrus operator (:=) reads a line and checks if it is not empty (end of file)
+                clean_line = line.rstrip("\r\n")
+                if not clean_line:
+                    rows.append([])  # Lege regel behouden als lege rij (of `continue` om over te slaan)
+                    continue
+
+                if split_row: # Split line into parts (floats or strings)?
+                    # Split the line into parts using the specified column delimiter and convert each part to a float if possible
+                    row = [parse_float_value(part) for part in clean_line.split(column_delimiter)] 
+                else: # Keep the entire line as a single string in the row
+                    row = clean_line
+
+                rows.append(row)
+        #   f.close() # Close the file (not needed since the with statement closes the file automatically)
+
+    except FileNotFoundError as e:
+        error_msg = f"File Not Found: {str(e)}" # File not found
+    except Exception as e:
+        error_msg = f"File Read Failed: {str(e)}" # Read Failed
+
+    if error_msg:
+        if raise_error: 
+            raise OSError(error_msg) # Raise an OSError for each IO exception!
+        else:
+            _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-File-Reader] Exception for '{path}': {error_msg}!") 
+
+    return rows # Return the list of rows or None if the file could not be read (empty list is returned when the file is empty)
+
 
 # Raw file writer replaces the content of a file with the csv data from the input table (list of row dictionaries). 
 # Uses a Dictionary Writer for the specified file to write a header and a line for each row in the table
@@ -759,7 +948,7 @@ def raw_csv_writer(path: str, row_list: list[dict], headers: list = None, row_ke
                         f.write('No Data Available')
                         _LOGGER.warning(f"[{HELIOS_COMMON_NAME}-Raw-CSV-Writer]: No Data to write!") 
 
-                    f.close() # Close the file
+                #   f.close() # Close the file (not needed since the with statement closes the file automatically)
 
             else: # No headers specified: Headers are mandatory
                 _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-CSV-Writer]: NO Headers specified!") 
@@ -783,6 +972,24 @@ def raw_json_writer(path: str, dict_data: dict, folder: str = None, indent: int 
         _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-JSON-Write] Exception for '{path}': {repr(e)}")
     return char_count
 
+# Read a JSON Configuration into a dictionary
+# Returns a dictionary with the configuration (contains price_config, providers and other configurations in the future), None (for Errors) or Empty {} when not found
+# An exception will be raise by raw_json_reader for invalid json which will be passed on to the caller when raise error is true
+def raw_load_config(path: str, folder: str = None, raise_error: bool = False) -> dict:
+    """
+    Read a JSON Configuration File into a Dictionary.
+    Returns a dictionary, None (invalid JSON) or {} (Empty when file not found)
+    An exception will be raised for invalid json or missing json (when raise error enabled and otherwise return None).
+    Make sure to use an executor to handles this off-thread (so the file reading does not hold up the main loop of HA).
+    """       
+    config_from_json = None # No Configuration yet (is returned for errors)
+    if exist_file(path, folder=folder):
+        config_from_json = raw_json_reader(path, folder, raise_error) # Retrieve the json 
+    else:
+        _LOGGER.info(f"[{HELIOS_COMMON_NAME}-Raw-Load-Profile]: Profile not found {(folder if folder else '') + path}")
+        config_from_json = {} # Empty Configuration
+    return config_from_json
+
 # Read a JSON file into a dictionary
 def raw_json_reader(path: str, folder: str = None, raise_error: bool = False) -> dict:
     """
@@ -793,12 +1000,12 @@ def raw_json_reader(path: str, folder: str = None, raise_error: bool = False) ->
     """       
     json_dict, error_msg = None, None
     try: # Try running the Raw File Readr and JSON to Dict Conversion
-        json_str = raw_file_reader(path, folder=folder) # Read the json string using the Raw File Reader 
+        json_str = raw_file_reader(path, folder=folder, raise_error=raise_error) # Read the json string using the Raw File Reader 
         json_dict = convert_json_to_dict(json_str, raise_error=raise_error) # Convert the JSON string to a dictionary and return it (returns None when JSON string is None)
         if json_dict is None: # Conversion from JSON to Dictionary failed?
             error_msg = f"Error: JSON is Missing" # Returning None
     
-    except OSError as e: # Could not read the file
+    except OSError as e: # Could not read the file (note: raw_file_reader raises an OSError for EACH io error)
         error_msg = str(e) # Read Failed
     except Exception as e: # Could not parse the json string (invalid format)
         error_msg = f"JSON Read Failed for {path}: {str(e)}" # Parsing Failed
@@ -811,23 +1018,6 @@ def raw_json_reader(path: str, folder: str = None, raise_error: bool = False) ->
 
     return json_dict # Return the dictionary or None when file not found or invalid
 
-# Read a JSON Configuration into a dictionary
-# Returns a dictionary with the configuration (contains price_config, price_providers and other configurations in the future) or None
-# An exception will be raise by raw_json_reader for invalid json which will be passed on to the caller
-def raw_load_config(path: str, folder: str = None, raise_error: bool = False) -> dict:
-    """
-    Read a JSON Configuration File into a Dictionary.
-    Returns a dictionary or None (file not found or contains invalid JSON)
-    An exception will be raised for invalid json or missing json (when raise error enabled and otherwise return None).
-    Make sure to use an executor to handles this off-thread (so the file reading does not hold up the main loop of HA).
-    """       
-    config_from_json = None
-    if exist_file(path, folder=folder):
-        config_from_json = raw_json_reader(path, folder, raise_error) # Retrieve the json 
-    else:
-        _LOGGER.info(f"[{HELIOS_COMMON_NAME}-Raw-Load-Profile]: Profile not found {(folder if folder else '') + path}")
-    return config_from_json
-
 # Raw file reader reads the content of a file and returns the content as a text. 
 # @pyscript_compile # Not needed anymore (see above)
 def raw_file_reader(path: str, folder: str = None, newline = "", encoding = "utf-8", raise_error: bool = False) -> str:
@@ -837,15 +1027,17 @@ def raw_file_reader(path: str, folder: str = None, newline = "", encoding = "utf
 #       with open(path, "r", newline = "", encoding="utf-8") as f: # Open for read ("r")
         with raw_open_file_for_read(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for read ("r")
             text = f.read()
-            f.close()
+        #   f.close() # Not needed since the with statement closes the file automatically
+    except FileNotFoundError as e:
+        error_msg = f"File Not Found: {str(e)}" # File not found
     except Exception as e:
         error_msg = f"File Read Failed: {str(e)}" # Read Failed
 
     if error_msg:
-        if raise_error:
-            raise OSError(error_msg)
+        if raise_error: 
+            raise OSError(error_msg) # Raise an OSError for each IO exception!
         else:
-            _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-File-Reader] Exception for '{path}': {repr(e)}!") 
+            _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Raw-File-Reader] Exception for '{path}': {error_msg}!") 
 
     return text # Return text or None if the file could not be read
 
@@ -853,19 +1045,27 @@ def raw_file_reader(path: str, folder: str = None, newline = "", encoding = "utf
 # @pyscript_compile # Not needed anymore (see above)
 def raw_open_file_for_replace(path: str, folder: str = None, newline: str = "", encoding = "utf-8", create_folder: bool = True) -> TextIOWrapper:
     if not os.path.isdir(folder) and create_folder: os.makedirs(folder, exist_ok=True)
-    path = path if folder is None else os.path.join(folder, path) # Add the folder to the path when specified 
-    return open(path, "w", newline=newline, encoding=encoding) # "w"=Write/Replace (overwrite the file for each run)
+    return open(raw_full_path(path, folder), "w", newline=newline, encoding=encoding) # "w"=Write/Replace (overwrite the file for each run)
 
 # Open a file in Append ("a") Mode at the end of the file with the specified newline and encoding
 # If the file does not exist, it will be created.
 # @pyscript_compile # Not needed anymore (see above)
 def raw_open_file_for_append(path: str, folder: str = None, newline: str  = "", encoding = "utf-8", create_folder: bool = True) -> TextIOWrapper:
     if not os.path.isdir(folder) and create_folder: os.makedirs(folder, exist_ok=True)
-    path = path if folder is None else os.path.join(folder, path) # Add the folder to the path when specified 
-    return open(path, "a", newline=newline, encoding=encoding) # "a"=Append (multiple runs in the same file)
+    return open(raw_full_path(path, folder), "a", newline=newline, encoding=encoding) # "a"=Append (multiple runs in the same file)
 
 # Open a file in Read ("r") Mode at the start of the file with the specified new line and encoding 
 # @pyscript_compile # Not needed anymore (see above)
 def raw_open_file_for_read(path: str, folder: str = None, newline = "", encoding = "utf-8") -> TextIOWrapper:
-    path = path if folder is None else os.path.join(folder, path) # Add the folder to the path when specified 
-    return open(path, "r", newline=newline, encoding=encoding) # "r"=Read Only
+    return open(raw_full_path(path, folder), "r", newline=newline, encoding=encoding) # "r"=Read Only
+
+# Add the folder to the path when a folder is specified (is not None)
+# The folder may included a path separator at the end and if not the separator will be added
+# If the folder is None then the path itself will be returned
+# Return the full path including the folder
+def raw_full_path(path: str, folder: str = None):
+    return path if folder is None else os.path.join(folder, path) # Add the folder to the path when specified 
+
+# Determine the current file size of the specified file
+def raw_file_size(path: str, folder: str = None):
+    return os.path.getsize(raw_full_path(path, folder))

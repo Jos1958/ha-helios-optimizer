@@ -15,8 +15,8 @@
   - Dashboard (yaml), 
   - Documentation (available online).
 - **Config:** helios_optimizer_config.json has renamed keys: 
-  * 'price_config'    to 'provider_defaults'
-  * 'price_providers' to 'providers'
+  - 'price_config'    to 'provider_defaults'
+  - 'price_providers' to 'providers'
 - **Not updated:** 
   - Package (yaml), 
   - Banner Files (jpeg), 

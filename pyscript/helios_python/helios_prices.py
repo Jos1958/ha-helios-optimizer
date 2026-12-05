@@ -11,6 +11,7 @@
 #   2026-10-28: JR  v0.93  First public release with HBC Output (works together with Helios Strategy in HBC)
 #   2026-11-20: JR  v0.96  Adapted the Price Parsing to separate target_needs_vat into import_needs_vat and export_needs_vat (both for target prices, Belgium has no VAT on import/injectie)
 #   2026-11-20: JR  v0.96  Adapted the Engie Provider Profile (Thanks Rubbere) and added the Frank Energie België Profile (Thanks Dreamer)
+#   2026-12-04: JR  v0.97  Added support for 'sell' (export) and 'market' prices from the HBC Price Data Source as supported in HBC+ 1.3 when using Grid Clock prices, in this case the Provider Profiles in Helios will not be used
 #   
 # Warning: In Visual Studio this module exists in the helios_python folder of the Helios Optimizer Project and in Home Assistant in the /config/pyscript/helios_python folder.
 #
@@ -67,8 +68,10 @@ class HeliosEnergyPriceParser:
     # Generic Defaults for the Profiles, can be changed at Provider Profile level and in the Parse function:
     DEFAULT_DATA_PATH         = 'attributes.prices' # Default Path to the Price Data
     DEFAULT_TS_FORMAT         = 'iso'       # Default TimeStamp Format for the provider price info is ISO 
-    DEFAULT_TS_KEY            = 'timestamp' # Default TimeStamp Format for the provider price info is ISO 
-    DEFAULT_PRICE_KEY         = 'price'     # Default TimeStamp Format for the provider price info is ISO 
+    DEFAULT_TS_KEY            = 'timestamp' # Default TimeStamp Key is timestamp
+    DEFAULT_PRICE_KEY         = 'price'     # Default Price     Key is price (usually the import price but can also be a export or market price)
+    DEFAULT_EXPORT_KEY        = 'export'    # Default Export    Key is export price
+    DEFAULT_MARKET_KEY        = 'market'    # Default Market    Key is market price
     DEFAULT_KEY_NONE          = None        # Default for Keys that are optional (e.g. start_key)            
     DEFAULT_PRICE_TYPE        = PT_IMPORT   # Default Source Price Type is Import Price
     DEFAULT_PRICE_FACTOR      = 1           # Default Source Price Factor to convert to euro/kWh (e.g. for source price in cents/kWh: 0.01 or for source in euro/MWh: 0.001)
@@ -77,8 +80,8 @@ class HeliosEnergyPriceParser:
     DEFAULT_IMPORT_NEEDS_VAT  = True        # Default Import Prices need to include VAT (not applicable to Market Price)``
     DEFAULT_EXPORT_NEEDS_VAT  = True        # Default Export Prices need to include VAT (not applicable to Market Price)``
     
-    PRICE_CONFIG_ATTR         = "price_config"    # Attribute for the price configuration (profile defaults for providers)
-    PRICE_PROVIDERS_ATTR      = "price_providers" # Attribute for all price providers
+    PROVIDER_DEFAULTS_ATTR    = "provider_defaults"  # Attribute for the price configuration (profile defaults for providers)
+    PROVIDERS_ATTR            = "providers" # Attribute for all price providers
     DEFAULT_ENERGY_PROVIDER   = "custom"    # Default Energy  Provider
     DEFAULT_GENERIC_PROVIDER  = "generic"   # Default Generic Provider
     DEFAULT_PROV_MARKUP       = 0.01653     # Default Provider Markup (Opslag) in euro before VAT, Applies to both Import and Export Prices (incl btw 0.0200, excl btw 0.01653)
@@ -90,12 +93,15 @@ class HeliosEnergyPriceParser:
     DEFAULT_SOURCE_PRICE      = 0.30        # Default Input Price when no Hour Price and no First Price Found is (In principle this should not happen since a Day is not used when it has no price at all) 
 
     provider_profiles = { # In future to be loaded from a JSON file (including the local tax rates which a generic for all providers, although overwrite is possible)
-        PRICE_CONFIG_ATTR: { 
+        PROVIDER_DEFAULTS_ATTR: { 
             # See above for more detailed descriptions of the provider profile defaults:
             "data_path"          : "info.prices"            , # Path in the Dictonary with the Price Information (use dots for multiple levels)
             "ts_format"          : DEFAULT_TS_FORMAT        , # ISO         , Standard Format which can include TZ information
             "ts_key"             : DEFAULT_TS_KEY           , # timestamp   , Standard key for the timestamp
-            "price_key"          : DEFAULT_PRICE_KEY        , # price       , Standard key for the price value 
+            "price_key"          : DEFAULT_PRICE_KEY        , # price       , Standard key for the price value (usually import price but can be diffent depending on price type)
+            "export_key"         : DEFAULT_EXPORT_KEY       , # export      , Standard key for the export price value (export price is usually not included but a default key is needed for intermediate price list anyway)
+            "market_key"         : DEFAULT_MARKET_KEY       , # market      , Standard key for the market price value (market price is usually not included but a default key is needed for intermediate price list anyway)
+            "start_key"          : None                     , # None        , Timestamp of the First Price, Start key is only needed if the input is a simple array of prices without timestamps (currently not used)
             "price_type"         : DEFAULT_PRICE_TYPE       , # import      , Default Price Type is Import Price (WARNING: It might be better to keep the source type outside the profile so that the profiles can be used for any source type)
             "price_factor"       : DEFAULT_PRICE_FACTOR     , # 1           , Convert the Source Price using this factor to euro/kWh (e.g. from ct/kWh or euro/MWh)
             "source_provider"    : None                     , # None        , Retrieve the 'Source Has VAT' and Markup (Opslag) from a different Source Provider (None=n/a)
@@ -107,10 +113,6 @@ class HeliosEnergyPriceParser:
             "markup_export"      : DEFAULT_PROV_MARKUP      , # 0.02   euro , Provider Markup for Export (only used when no provider markup specified, typically each provider has its own markups)
             "factor_import"      : DEFAULT_LOSS_FACTOR      , # 1           , Net losses for import, Import price is factor_import * marketing_price (e.g. 1.039 for import, higher price)
             "factor_export"      : DEFAULT_LOSS_FACTOR      , # 1           , Net losses for export, Export price is factor_export * marketing price (e.g. 0.962 for export, lower  price)
-            "vat_rate"           : DEFAULT_VAT_RATE         , # 0.21        , Government Tax / BTW
-            "energy_tax"         : DEFAULT_ENERGY_TAX       , # 0.21        , Additional Government Tax (Energie Belasting)
-            "max_fallback_days"  : DEFAULT_MAX_FB_DAYS      , # 1           , How old price data do we use
-            "start_key"          : None                     , # None        , Timestamp of the First Price, Start key is only needed if the input is a simple array of prices without timestamps (currently not used)
         
             # Following attributes are typically general defaults (not different per provider):
             # VAT Rate and Energy Tax may be defined in the provider profile but will only be used from converting the source prices (not for the target prices)
@@ -118,14 +120,17 @@ class HeliosEnergyPriceParser:
             "energy_tax"         : DEFAULT_ENERGY_TAX       , # 0.09161 euro, Dutch Value for 2026 (EXCL BTW)
             "max_fallback_days"  : DEFAULT_MAX_FB_DAYS      , # 1           , Prices from 1 day back may be used when the prices for the lookup date are not available
         },
-        PRICE_PROVIDERS_ATTR: { 
+        PROVIDERS_ATTR: { 
+            # All supported providers (use lower case keys without spaces)
             "hbc_marks": { # HBC Format (can be from different Source and Target Providers, specify via source_provider and target_provider)
                 "name"               : "HBC (Marks)"      , # Provider Name
                 "data_path"          : "marks"            , # Provider Data Path to the Prices 
                 "ts_format"          : "iso"              , # Provider Timestamp Format
                 "ts_key"             : "start"            , # Provider Timestamp Key, ts_end: "end"
-                "price_key"          : "price"            , # Provider Price     Key
-                "price_type"         : "import"           , # Price Type of the Source Price Data of the provider ("market", "import", "export"), this is a default but the Helios User must specify this on the input!
+                "price_key"          : "price"            , # Provider Price     Key (price type is only applicable to this field, if other prices are provided then this must be the import price)
+                "export_key"         : "sell"             , # Provider Export    Key (only used for Grid Clock Prices)
+                "market_key"         : "market"           , # Provider Market    Key (only used for Grid Clock Prices)
+                "price_type"         : "import"           , # Price Type ("market", "import", "export") of the Source Price Data of the provider for field with price key, this is a default but the Helios User must specify this on the input!
                 "price_factor"       : 0.01               , # HBC Source Prices are in cents/kWh and need to be converted to euro/kWh
 #               "source_provider"    : "frank_energie"    , # Use Markup and Source Has VAT from Frank Energie (unless overruled in this profile, so do not specify source_has_vat and markup_import & _export)
 #               "target_provider"    : "frank_energie"    , # Use Markup and Target Needs VAT from Frank Energie (unless overruled in this profile, so do not specify import_needs_vat and markup_import & _export)
@@ -145,6 +150,24 @@ class HeliosEnergyPriceParser:
                 "markup_export"      : 0.01050            , # incl btw: 0.01271
                 "factor_import"      : 1.000              , # Not applicable in NL (for testing use 1.1)
                 "factor_export"      : 1.000              , # Not applicable in NL (for testing use 0.9)
+            },
+            "frank_test": {
+                "name"               : "Frank Energie (Test)",
+                "data_path"          : "prices"           ,
+                "ts_format"          : "iso"              ,
+                "ts_key"             : "from"             , # ts_end: "till"
+                "price_key"          : "price"            , 
+                "price_type"         : "import"           ,
+                "price_factor"       : 1.0                , # Prices are in euro/kWh (Note: HBC converts the prices to cents/kWh)
+                "source_has_vat"     : True               ,
+                "import_needs_vat"   : True               ,
+                "export_needs_vat"   : True               ,
+                "markup_import"      : 0.01500            , # incl btw: 0.01815
+                "markup_export"      : 0.01050            , # incl btw: 0.01271
+                "factor_import"      : 1.000              , # Not applicable in NL (for testing use 1.1)
+                "factor_export"      : 1.000              , # Not applicable in NL (for testing use 0.9)
+                "vat_rate"           : 0.21               , # Dutch VAT (2026: 0.09161 excl VAT) - do not changed (this is TEST DATA)
+                "energy_tax"         : 0.09161            , # Dutch Energy Tax is applicable (2026->: 0.21)
             },
             "zonneplan": {
                 "name"               : "Zonneplan"        ,
@@ -173,12 +196,12 @@ class HeliosEnergyPriceParser:
                 "markup_import"      : 0.01653            , # incl btw: 0.0200 incl btw
                 "markup_export"      : 0.01653            , # incl btw: 0.0200 incl btw
             },
-            "engie": {
+            "engie": { # WARNING also used for regression testing, keep a copy in engie_test when changed!
                 "name"               : "Engie (Belgium)",
                 "price_type"         : "import"           , # Use Grid Clock (not Engie) as Source Profile when market prices are used in the source
                 "source_has_vat"     : True               , # VAT included in Import Price as Source 
                 "import_needs_vat"   : True               , # Import Price will need VAT in target
-                "export_needs_vat"   : False              , # Export Price will need VAT in target (not applicable in Belgium)
+                "export_needs_vat"   : False              , # Export Price will not need VAT in target (vat on export/feedback/sell not applicable in Belgium)
                 "markup_import"      : 0.007639           , # 0.01 * 0.7639 ct/kWh -> 0.007639 euro/kWh
                 "markup_export"      : 0.013135           , # 0.01 * 1.3135 ct/kWh -> 0.013135 euro/kWh
                 "factor_import"      : 1.039              , # Net losses for import (0.1039 is from euro/MWh to ct/kWh but espot15 in HBC is already in ct/kWh and already converted to euro/kWh)
@@ -186,18 +209,18 @@ class HeliosEnergyPriceParser:
                 "vat_rate"           : BELGIUM_VAT_RATE   , # Belgium VAT 6%
                 "energy_tax"         : 0.098431           , # Rubbere 2026-11-13: BE network 0.050505 + (excise 0.04876 + federal 0.0020417)/1.06, excl. VAT (Helios adds 6% VAT -> 10.43 ct/kWh). Was 0.0; 
             },
-            "engie_old": { # Keep the old engie profile for a test case
+            "engie_test": { # Keep the old engie profile for a test case
                 "name"               : "Engie Old (Belgium)",
                 "price_type"         : "import"           , # Use Grid Clock (not Engie) as Source Profile when market prices are used in the source
                 "source_has_vat"     : True               , # VAT included in Import Price as Source 
-                "export_needs_vat"   : True               , # Import Price will need VAT in target
-                "import_needs_vat"   : True               , # Export Price will need VAT in target (not applicable anymore in the new engie profile)
+                "import_needs_vat"   : True               , # Import Price will need VAT in target
+                "export_needs_vat"   : False              , # Export Price will not need VAT in target (vat on export/feedback/sell not applicable in Belgium)
                 "markup_import"      : 0.007639           , # 0.01 * 0.7639 ct/kWh -> 0.007639 euro/kWh
                 "markup_export"      : 0.013135           , # 0.01 * 1.3135 ct/kWh -> 0.013135 euro/kWh
                 "factor_import"      : 1.039              , # Net losses for import (0.1039 is from euro/MWh to ct/kWh but espot15 in HBC is already in ct/kWh and already converted to euro/kWh)
                 "factor_export"      : 1.000              , # Net losses for export (1.0000 idem as import, no losses currently for export)
-                "vat_rate"           : BELGIUM_VAT_RATE   , # Belgium VAT 6%
-                "energy_tax"         : 0.0                , # Belgium Energy Tax is zero (no longer zero in the new engie profile)
+                "vat_rate"           : 0.06               , # Belgium VAT 6%
+                "energy_tax"         : 0.098431           , # Belgium Energy Tax is zero (no longer zero in the new engie profile)
             },
             "frank_energie_be": {
                 "name"               : "Frank Energie (Belgium)",
@@ -242,20 +265,20 @@ class HeliosEnergyPriceParser:
                 "name"               : "Custom Provider Profile",
 #               "price_type"         : "import"           , # Assuming Import Prices as Source Price (specified on the Helios Dashboard)
 #               "price_factor"       : 1.0                , # Assuming Source Prices are in cents/kWh (when coming from HBC the main provider will be used for the price factor of 0.01)
-                "source_has_vat"     : True               , # Assuming Source Prices include VAT (do we need a source has tax?)
+                "source_has_vat"     : True               , # Assuming Source Prices include VAT (do we need a source has tax?), ignored for market price
                 "import_needs_vat"   : True               , # Assuming Target Import Prices need VAT in Target Price Arrays
-                "export_needs_vat"   : True               , # Assuming Target Export Prices need VAT in Target Price Arrays
+                "export_needs_vat"   : True               , # Assuming Target Export Prices need VAT in Target Price Arrays (disable in Belgium)
                 "markup_import"      : DEFAULT_PROV_MARKUP, # Estimated Provider (Import) Markup
                 "markup_export"      : DEFAULT_PROV_MARKUP, # Estimated Provider (Export) Markup
                 "factor_import"      : 1.000              , # Net losses for import (see Engie for an example, here assumed to be disabled with 1.0)
                 "factor_export"      : 1.000              , # Net losses for export (see Engie for an example, here assumed to be disabled with 1.0)
-                "vat_rate"           : DEFAULT_VAT_RATE   , # Belgim VAT is not applicable
-                "energy_tax"         : DEFAULT_ENERGY_TAX , # Energy Tax is not applicable in Belgium
+                "vat_rate"           : DEFAULT_VAT_RATE   , # VAT (NL: 0.21, BE: 0.06)
+                "energy_tax"         : DEFAULT_ENERGY_TAX , # Energy Tax (not applicable in Belgium
             },
 
             "grid_clock": { # Generic Provider for Source Prices (from HBC), cannot be used for Target Profiles!
                 "name"               : "Grid Clock XX (any country)", 
-                "price_type"         : "market"           , # Source Prices are Grid Clock BE with eSpot15 in ct/kWh (in HBC, in Grid Clock euro/MWh)
+                "price_type"         : "market"           , # Source Prices are Grid Clock BE with eSpot15 in ct/kWh (in HBC, in Grid Clock euro/MWh) which implies market
                 "price_factor"       : 0.001              , # Conversion Factor for the Source Price from euro/MWh to euro/kWh (Only applicable when used as the MAIN Provider, see the price factor in the HBC Profile)
                 "source_has_vat"     : False              , # Market Price as Source so no VAT in source
                 "import_needs_vat"   : False              , # Import and Export Prices are not applicable
@@ -297,9 +320,11 @@ class HeliosEnergyPriceParser:
         "Energy Zero"                  : "energy_zero"  ,
         "EasyEnergy, EnergyZero (core)": "energy_zero"  ,
         "Frank Energie"                : "frank_energie_nl", 
+        "Frank Test"                   : "frank_test"   , # Only used for testing, not for production
         "Tibber (core)"                : "tibber"       ,
         "Tibber (custom)"              : "tibber"       ,
-        "Engie"                        : "engie"        , # Temporary All Grid Clock XX Data Sources are converted to Target Profile "Engie"      in Helios Optimizer HBC Task
+        "Engie"                        : "engie"        , 
+        "Engie Test"                   : "engie_test"   , # Only used for testing, not for production  
         "Frank Energie België"         : "frank_energie_be", 
         "Netherlands"                  : "netherlands"  ,
         "Belgium"                      : "belgium"      , 
@@ -322,11 +347,13 @@ class HeliosEnergyPriceParser:
         # Get the generic defaults for the provider profiles (applicable to all providers when not specified in the provider profile):
         if helios_config: self.update_price_config(helios_config) # First update the Price Providers Profiles and the Defaults for the Profiles from the Helios Configuration (Only when specified)
 
-        provider_defaults = self.provider_profiles.get(self.PRICE_CONFIG_ATTR, {}) 
-        default_ts_key             = provider_defaults.get('ts_key'                  , self.DEFAULT_TS_KEY           )
-        default_price_key          = provider_defaults.get('price_key'               , self.DEFAULT_PRICE_KEY        )
+        provider_defaults = self.provider_profiles.get(self.PROVIDER_DEFAULTS_ATTR, {}) 
+        default_ts_key             = provider_defaults.get('ts_key'    , self.DEFAULT_TS_KEY    )
+        default_price_key          = provider_defaults.get('price_key' , self.DEFAULT_PRICE_KEY )
+        default_export_key         = provider_defaults.get('export_key', self.DEFAULT_EXPORT_KEY) 
+        default_market_key         = provider_defaults.get('market_key', self.DEFAULT_MARKET_KEY) 
 
-#       providers = self.provider_profiles.get('price_providers', {}) # Get all Providers from the Price Profiles Dictionary
+#       providers = self.provider_profiles.get(self.PROVIDERS_ATTR, {}) # Get all Providers from the Price Profiles Dictionary
 #       main_provider = main_provider.lower() if main_provider else self.DEFAULT_PROVIDER
 #       self.base_profile = providers.get(main_provider, providers[]) # Get the Price Profile for the specified Provider Key (Or use the Custom Profile when key not found)
         self.base_key, self.base_profile = self.get_provider_profile(main_provider, self.DEFAULT_ENERGY_PROVIDER) # Get key and profile for the main provider
@@ -341,12 +368,16 @@ class HeliosEnergyPriceParser:
         self.export_tax_enabled= export_tax_enabled # Export Tax enabled (when Net Metering Enabled (Salderingsregeling) for 2026, if enabled Energy Tax will be included in Export Price
         self.round_prices      = round_prices       # Rounding of prices of the Target Price Arrays
         self.default_ts_key    = default_ts_key     # Default Timestamp key will also work (next to the Provider Timestamp key)
-        self.default_price_key = default_price_key  # Default Price     key will also work (next to the Provider Price     key)
+        self.default_price_key = default_price_key  # Default Price key is used for intermediate
+        self.default_export_key= default_export_key # Default Export Price key will also work (next to the Provider Export Price key)
+        self.default_market_key= default_market_key # Default Market Price key will also work (next to the Provider Market Price key)
         self.raise_error       = raise_error        # Raise an Exception when an error occurs in the parsing of the price data (if disabled an error will be logged and an empty price array will be returned)
  
-        # The Provider Profile defines how the price data is structured, the type of 
-        self.ts_key                   = self.main_profile.get("ts_key"               , default_ts_key   )
-        self.price_key                = self.main_profile.get("price_key"            , default_price_key)
+        # The Provider Profile defines how the price data is structured in the price source 
+        self.ts_key                   = self.main_profile.get("ts_key"               , default_ts_key    )
+        self.price_key                = self.main_profile.get("price_key"            , default_price_key )
+        self.export_key               = self.main_profile.get("export_key"           , None              ) # Export Price Key is optional (not all providers have also a export price in the data)
+        self.market_key               = self.main_profile.get("market_key"           , None              ) # Export Price Key is optional (not all providers have also a market price in the data)
         self.data_path                = self.main_profile.get("data_path"            , provider_defaults.get('data_path'          , self.DEFAULT_DATA_PATH       ))
         self.ts_format                = self.main_profile.get("ts_format"            , provider_defaults.get('ts_format'          , self.DEFAULT_TS_FORMAT       ))
         self.price_type               = self.main_profile.get("price_type"           , provider_defaults.get('price_type'         , self.DEFAULT_PRICE_TYPE      ))
@@ -404,10 +435,10 @@ class HeliosEnergyPriceParser:
                 self.target_factor_export = self.target_profile.get("factor_export"   , self.target_factor_export)
 
     # Converts a Single Source Price (for a specific Price Type) into the Target Prices (All Types: Market, Import and Export Price).
-    def _convert_price(self, step_ts, source_price, price_type = None, price_factor: float = None, source_has_vat: bool = None, import_needs_vat = None, export_needs_vat = None):
+    def _convert_price(self, step_ts, source_price, source_export_price = None, source_market_price = None, price_type = None, price_factor: float = None, source_has_vat: bool = None, import_needs_vat = None, export_needs_vat = None):
         """Converts a Single Source Price (for a specific Price Type) into the Target Prices (All Types: Market, Import and Export Price)."""
 
-        market_price, import_price, export_price = 0.0, 0.0, 0.0 # Initialize Target Prices
+        base_price, import_price, export_price = 0.0, 0.0, 0.0 # Initialize Target Prices
         if source_price != None:
             # Determine the 'Source (Price) Type', 'Source Price Factor', 'Source Has VAT' and 'Target Needs VAT' (from arguments or from provider settings):
             price_type       = (price_type       if price_type        is not None else self.price_type        )
@@ -422,11 +453,11 @@ class HeliosEnergyPriceParser:
 
             # Depending on the Price Type: Determine the Market Price without VAT
             if price_type   == PT_MARKET:  # Already a Market Price?
-                market_price = price_ex_vat # Just copy the Price
+                base_price = price_ex_vat # Just copy the Price
             elif price_type == PT_IMPORT: # Import Price?
-                market_price = (price_ex_vat - self.source_energy_tax - self.source_markup_import) / self.source_factor_import # Subtract the Energy Tax and the Import Markup and Divide by Import Loss Factor
+                base_price = (price_ex_vat - self.source_energy_tax - self.source_markup_import) / self.source_factor_import # Subtract the Energy Tax and the Import Markup and Divide by Import Loss Factor
             elif price_type == PT_EXPORT: # Export Price?
-                market_price = (price_ex_vat + self.source_markup_export) / self.source_factor_export # Add the Export Markup and Divide by Export Loss Factor 
+                base_price = (price_ex_vat + self.source_markup_export) / self.source_factor_export # Add the Export Markup and Divide by Export Loss Factor 
             
             else: # Invalid Price Type!
                 error_message = f"Invalid Price Type {price_type}!"
@@ -434,21 +465,28 @@ class HeliosEnergyPriceParser:
                     raise TypeError(error_message)
 
                 _LOGGER.error(f"[{PRICE_PARSER_NAME}-Convert_Price] Error: {error_message}")
-                market_price = 0.0 # No price available
+                base_price = 0.0 # No price available
 
             # Calculate the Target (Market, Import and Export) Price:
             import_vat_factor = (1.0 + self.target_vat_rate) if import_needs_vat else 1.0 # Target VAT applicable for import? -> Use VAT Factor else 1.0
             export_vat_factor = (1.0 + self.target_vat_rate) if export_needs_vat else 1.0 # Target VAT applicable for export? -> Use VAT Factor else 1.0 (for example in Belgium VAT is not applicable for export)
             target_energy_tax_for_import = self.target_energy_tax # Energy Tax is always included in the Import Price
             target_energy_tax_for_export = self.target_energy_tax if self.export_tax_enabled else 0.0 # Energy Tax is included in the Export Price when Export Tax is enabled (for 2026 in NL: Energy Tax may be included in the Export Price)
-            import_price = import_vat_factor * ((self.target_factor_import * market_price) + self.target_markup_import + target_energy_tax_for_import) # Import Price with optional VAT (Energy Tax is always applicable)
-            export_price = export_vat_factor * ((self.target_factor_export * market_price) - self.target_markup_export + target_energy_tax_for_export) # Export Price with optional VAT (for 2026 in NL: Energy Tax may be included in the Export Price))
+            import_price = import_vat_factor * ((self.target_factor_import * base_price) + self.target_markup_import + target_energy_tax_for_import) # Import Price with optional VAT (Energy Tax is always applicable)
+            export_price = export_vat_factor * ((self.target_factor_export * base_price) - self.target_markup_export + target_energy_tax_for_export) # Export Price with optional VAT (for 2026 in NL: Energy Tax may be included in the Export Price))
+            
+            # If a Source Market Price is already in the Source Price Data then the price_factor * Source Market Price is used and else the converted Market Price is used
+            # If a Source Export Price is already in the Source Price Data then the price_factor * Source Export Price is used and else the converted Export Price is used
+            # If a Source Export Price is provided then it is ALSO assumed that the Source Price is the Import Price (and NO conversions are needed except for the price factor)
+            target_market_price = base_price   if (source_market_price is None) else price_factor * source_market_price
+            target_export_price = export_price if (source_export_price is None) else price_factor * source_export_price
+            target_import_price = import_price if (source_export_price is None) else price_factor * source_price  
 
         return { # Return a Dictionary with the Step Datetime and the 3 Target (Market, Import and Export) Prices
             TARGET_DT_KEY: step_ts                               , # Step Datetime 
-            TARGET_MP_KEY: round(market_price, self.round_prices), # Market Price (never has VAT)
-            TARGET_IP_KEY: round(import_price, self.round_prices), # Import Price including Import Markup, Energy Tax and optional VAT
-            TARGET_EP_KEY: round(export_price, self.round_prices)  # Export Price including Export Markup and with optional VAT
+            TARGET_MP_KEY: round(target_market_price, self.round_prices), # Market Price (never has VAT)
+            TARGET_IP_KEY: round(target_import_price, self.round_prices), # Import Price including Import Markup, Energy Tax and optional VAT
+            TARGET_EP_KEY: round(target_export_price, self.round_prices)  # Export Price including Export Markup and with optional VAT
         }
 
     # Resolve the specified timezone configuration:
@@ -517,7 +555,7 @@ class HeliosEnergyPriceParser:
         return dt.replace(tzinfo=None) # Return the Datetime but without Timezone information
 
     # Retrieve Nested Data from the specified Data Dictionary using the specified Path:
-    def _extract_nested_data(self, data_dict: Any, path: str) -> Any:
+    def _get_nested_data(self, data_dict: Any, path: str) -> Any:
         """
         Retrieve the Nested Data from the Data Dictionary using the specified Path. 
         The path can have multiple levels divided by dots (e.g. 'attributes.data.prices') or can be None.
@@ -561,7 +599,7 @@ class HeliosEnergyPriceParser:
         """
         if target_step_size is None: target_step_size = self.target_step_size # Use the Step Size from the constructor when not specified
         # Remark: Defaultdict adds a new key automatically when the key does not yet exist, Each record is a list to group prices for the same step
-        grouped_step_prices: Dict[datetime, List[float]] = defaultdict(list) # Initialize the Grouped Step Prices Dictionary (empty)
+        grouped_step_prices: Dict[datetime, List[any]] = defaultdict(list) # Initialize the Grouped Step Prices Dictionary (empty), any in python 3.10: float | tuple[float, float, float]
         
         for item in source_price_list: # For each Price Record (Item) in the Source Price Array:
             if not isinstance(item, dict): # Price Record is not a dictionary?
@@ -570,21 +608,35 @@ class HeliosEnergyPriceParser:
 
             # Determine the Raw Timestamp (ts) and the Raw Price Value (with Field Keys from Provider Settings and from Defaults)
             # Try both the json keys from the provider settings and if not found try the default keys to retrieve the timestamp and the price:
-            ts_raw     = item.get(self.ts_key   ) if (item.get(self.ts_key   ) is not None) else item.get(self.default_ts_key   ) # Use Provider ts    key or default ts    key to retrieve the timestamp 
-            price_raw  = item.get(self.price_key) if (item.get(self.price_key) is not None) else item.get(self.default_price_key) # Use Provider price Key or default price key to retrieve the price 
+#           ts_raw     = item.get(self.ts_key    ) if (item.get(self.ts_key    ) is not None) else item.get(self.default_ts_key    ) # Use Provider ts     key or default ts     key to retrieve the timestamp 
+#           price_raw  = item.get(self.price_key ) if (item.get(self.price_key ) is not None) else item.get(self.default_price_key ) # Use Provider price  Key or default price  key to retrieve the (usually) import price            
+            ts_raw     = item.get(self.ts_key    , None) if self.ts_key     else None # Use Provider ts     key to retrieve the timestamp              or return None
+            price_raw  = item.get(self.price_key , None) if self.price_key  else None # Use Provider price  key to retrieve the (usually) import price or return None
 
-            if (ts_raw is not None) and (price_raw is not None): # Price Record contains a Timestamp and a Price Value?
+            # Retrieve the optional export and/or market price:
+            export_raw = item.get(self.export_key, None) if self.export_key else None # Use Provider export Key to retrieve the export price or return None
+            market_raw = item.get(self.market_key, None) if self.market_key else None # Use Provider market Key to retrieve the market price or return None
+
+            if (ts_raw is not None) and (price_raw is not None): # Price Record contains a Timestamp and an  Price Value?
                 try:
                     # Parse the timestamp into a Naive Datetime for the Target Timezone (as specified in the __init__)
                     # Warning: Afterwards the Timezone info is REMOVED!
 #                   dt_obj = datetime.fromisoformat(str(dt_raw)).replace(tzinfo=None) # JR2026-09-22 Replaced by _parse_timestamp
                     dt_obj      = self._parse_timestamp(ts_raw) 
-                    price_float = float(price_raw)
+                    price_float  = float(price_raw)
+                    export_float = float(export_raw) if export_raw is not None else None
+                    market_float = float(market_raw) if market_raw is not None else None
+
+                    if export_float or market_float:
+                        prices = (price_float, export_float, market_float) # Tuple with 3 prices available (One of export or market can be None)
+#                       prices = price_float # overwrite for now
+                    else:
+                        prices = price_float # Only 1 price available
                             
                     # Create a Bucket Datetime that fits the Step Size in minutes and add all Prices related to this Bucket (can be one or multiple)
                     # Multiple Price Records can result in the same bucket (e.g. for a Step Size of 60 min, all HH:00, HH:15, HH:30 and HH:45 min Price Records will have the same Bucket Time of HH:00)
                     bucket_ts = dt_obj.replace(minute=(dt_obj.minute // target_step_size) * target_step_size, second=0, microsecond=0)
-                    grouped_step_prices[bucket_ts].append(price_float) # Add the Provider Price for the Bucket Timestamp (The Bucket Timestamp is also automatically added when it does not yet exist)
+                    grouped_step_prices[bucket_ts].append(prices) # Add the Provider Price for the Bucket Timestamp (The Bucket Timestamp is also automatically added when it does not yet exist)
 
                 except (ValueError, TypeError) as e:
                     error_message = f"Invalid Price Record ({ts_raw},{price_raw}): {repr(e)}!"
@@ -596,9 +648,35 @@ class HeliosEnergyPriceParser:
                 _LOGGER.warning(f"[{PRICE_PARSER_NAME}-Group-By-Step] Error: {error_message}")
 
         # Determine the Average Price per Step (Bucket) (handles 15 min -> 30 or 60 min conversion)
-        bucket_prices: list[dict] = [ # Create a List with Dictionaries for the Price Records for all Buckets
-            {self.default_ts_key: dt, self.default_price_key: sum(prices) / len(prices)} for dt, prices in grouped_step_prices.items() # Determine the Average Price per Bucket 
-        ]
+        bucket_prices: list[dict] = [] # Create an empty bucket list
+        for ts, prices_for_ts in grouped_step_prices.items(): # For timestamp handle the bucket:
+            price_count, export_count, market_count = 0, 0, 0 # Reset the price count(s)
+            price_sum, export_sum, market_sum = 0.0, 0.0, 0.0 # Reset the sum of the price(s)
+            for price_record in prices_for_ts: # Each bucket can have one or more price records (all sharing the same timestamp)
+                # The average price(s) will be calculated for the backup
+                if isinstance(price_record, tuple): # A tuple has 3 prices (price, import, market)
+                    if (len(price_record) > 0) and (price_record[0] is not None): # Tuple has at least 1 element?
+                       price_sum = price_sum + price_record[0] # Add Price to the Price Sum
+                       price_count += 1 # Increase the price count
+                    if (len(price_record) > 1) and (price_record[1] is not None): # Tuple has at least 2 elements?
+                       export_sum = export_sum + price_record[1] # Add Export Price to the Export Sum
+                       export_count += 1 # Increase the export count
+                    if (len(price_record) > 2) and (price_record[2] is not None): # Tuple has at least 3 elements?
+                       market_sum = market_sum + price_record[2] # Add Market Price to the Market Price Sum
+                       market_count += 1 # Increase the market count
+                else: # Only one price in the price record
+                    price_sum = price_sum + price_record # Add single price to the Price Sum
+                    price_count += 1 # Increase the price count
+            
+            # Determine the average price(s), Note: the counts can potentially be different per price type but typically this should not happen
+            # Export and Market Price are optional so the average can be None (usually this will be the case)
+            price_avg  = price_sum  / price_count  if price_count  > 0 else None # Determine Price Average or No Price available (this should not happen)
+            export_avg = export_sum / export_count if export_count > 0 else None # Determine Export Price Average or No Export Price(s) available
+            market_avg = market_sum / market_count if market_count > 0 else None # Determine Market Price Avreage or No Import Price(s) available
+
+            bucket_prices.append( # Add a Dictionary to the List for Average(s) of the Price Records in the current Bucket (single timestamp)
+                { self.default_ts_key: ts, self.default_price_key: price_avg, self.default_export_key: export_avg, self.default_market_key: market_avg } # Bucket Price(s) after calculating the average
+            )
 
         if (len(bucket_prices) <= 0): # No Price Records found?
             if len(source_price_list) <= 0: # No Price Records in the Source Price List?
@@ -623,10 +701,12 @@ class HeliosEnergyPriceParser:
                 _LOGGER.warning(f"[{PRICE_PARSER_NAME}-Group-By-Date] Error: Invalid Price Record {str(item)}!")
                 continue # Ignore Items that are not a Dictionary
 
-            # Determine the Raw Timestamp and the Raw Price Value (with Field Keys from Provider Settings and from Defaults)
+            # Determine the Raw Timestamp and the Raw Price Value(s) (with Field Keys from Defaults since these are used by group_by_step)
             # Try both the json keys from the provider settings and if not found try the default keys to retrieve the timestamp and the price:
-            ts_raw     = item.get(self.ts_key   ) if (item.get(self.ts_key   ) is not None) else item.get(self.default_ts_key   ) # Use Provider ts    key or default ts    key to retrieve the timestamp 
-            price_raw  = item.get(self.price_key) if (item.get(self.price_key) is not None) else item.get(self.default_price_key) # Use Provider price Key or default price key to retrieve the price 
+            ts_raw     = item.get(self.default_ts_key    , None) # Use Provider default ts    key to retrieve the timestamp 
+            price_raw  = item.get(self.default_price_key , None) # Use Provider default price key to retrieve the price 
+            export_raw = item.get(self.default_export_key, None) # Use Provider default export price key to retrieve the price 
+            market_raw = item.get(self.default_market_key, None) # Use Provider default market price key to retrieve the price 
 
             if (ts_raw is not None) and (price_raw is not None): # Item contains a Timestamp and a Price Value?
                 try:
@@ -636,7 +716,7 @@ class HeliosEnergyPriceParser:
 
                     if day_key not in grouped_days: # If the Day not already in the Grouped Days
                         grouped_days[day_key] = {} # Add the new Day (without any Datetimes yet) to the Grouped Days
-                    grouped_days[day_key][dt_obj] = float(price_raw) # Add the Datetime below its Day in the Grouped Days
+                    grouped_days[day_key][dt_obj] = (price_raw, export_raw, market_raw) # Add the Datetime below its Day in the Grouped Days with 3 prices (usually export and market are None)
                     
                 except (ValueError, TypeError) as e:
                     error_message = f"Price Record Grouping Problem ({ts_raw},{price_raw}): {repr(e)}!"
@@ -652,17 +732,17 @@ class HeliosEnergyPriceParser:
     def get_day_prices(self, price_data, lookup_ts: datetime = None, target_step_size: int = None,
                        max_fallback_days: int = None, price_type=None, source_has_vat=None, import_needs_vat=None, export_needs_vat=None) -> list:
         """Processes and aligns price data for full calendar days with fallback handling."""
-        last_valid_price = None
-        if lookup_ts         is None: lookup_ts = datetime.now() # If no Lookup Datetime has been specified then use Now (can be tricky since in a container the OS timezone may not be equal to the HA timezone)
+        last_valid_prices = None
+        if lookup_ts         is None: lookup_ts = datetime.now()                 # If no Lookup Datetime has been specified then use Now (can be tricky since in a container the OS timezone may not be equal to the HA timezone)
         if target_step_size  is None: target_step_size  = self.target_step_size  # Use the Step Size from the constructor when not specified
         if max_fallback_days is None: max_fallback_days = self.max_fallback_days # Use the maximum fallback days from the constructor when not specified
     
         lookup_ts.replace(tzinfo=None) # No Timezone Info needed/wanted in the Lookup Datetime since the Price Data will have been converted already to the required Target Timezone (see __init__)
         lookup_day = lookup_ts.date()  # Create Lookup Day from the Lookup Datetime (Time is not relevant we want all prices for today and perhaps tomorrow)
         
-        source_prices = self._extract_nested_data(price_data, self.data_path) # Get all Price Items from the Price Data (can be nested in the Price Data Dictionary for certain providers)
+        source_prices = self._get_nested_data(price_data, self.data_path)     # Get all Price Items from the Price Data (can be nested in the Price Data Dictionary for certain providers)
         bucket_prices = self._group_by_step(source_prices, target_step_size)  # Group the Price Records per (Target) Step (so all Prices for a certain Step/Bucket together, The Bucket Price is the average of the individual Price Records)
-        grouped_days  = self._group_by_day (bucket_prices) # Group the Price Records per Day (so all Prices for a certain Day/Date together)
+        grouped_days  = self._group_by_day (bucket_prices)                    # Group the Price Records per Day (so all Prices for a certain Day/Date together)
 
         target_days = [] # Initialize the Target Days/Dates
         # Try to locate the Lookup Day(s) (or Fallback Day) in the Price Data:
@@ -692,23 +772,26 @@ class HeliosEnergyPriceParser:
 
         processed_prices = [] # Initialize the Prices Array
         for target_day in target_days: # For each Target Day
-            day_start = datetime.combine(target_day, datetime.min.time())
+            day_start = datetime.combine(target_day, datetime.min.time()) # Start of target day
             day_prices = grouped_days[target_day]
-            if last_valid_price is None: # Not yet a last valid price from the previous day?
-                last_valid_price = next(iter(day_prices.values())) if len(day_prices) > 0 else self.DEFAULT_SOURCE_PRICE # Determine the first price record of the day and return its price value (or the default)
+            if last_valid_prices is None: # Not yet a last valid price from the previous day?
+                last_valid_prices = next(iter(day_prices.values())) if len(day_prices) > 0 else self.DEFAULT_SOURCE_PRICE # Determine the first price record of the day and return its price value (or the default)
             steps_per_day = int(1440 / target_step_size) # Steps per Day is 24 hours * 60 minutes / Target Step Size in Min
 
             for step in range(steps_per_day): # For each Step of this Day
                 step_ts = day_start + timedelta(minutes=step * target_step_size) # Determine the Step Datetime
-                matching_price = day_prices.get(step_ts) # Get the Price for the Step Datetime from the Input Price Array
+                matching_prices = day_prices.get(step_ts) # Get the Price(s) for the Step Datetime from the Input Price Array (Price, Export and Market, usually only Price is not None)
 
-                if matching_price is None: # No Matching Price found for the Step Datetime? -> Use the Price from the Last Step Boundary
+                if matching_prices is None: # No Matching Price found for the Step Datetime? -> Use the Price(s) from the Last Step Boundary
                     # For Source Prices in Hours the following will fill the Next Quarters (15, 30, 45) from the Hour Price, would also work for half hour prices
-                    matching_price = last_valid_price # Use the last previous price (e.g. for hour prices this will set the same price for each following quarter until the next hour)
+                    matching_prices = last_valid_prices # Use the last previous price(s) (e.g. for hour prices this will set the same price for each following quarter until the next hour)
                 else: # New Matching Price found!
-                    last_valid_price = matching_price # Keep the matching price as the last valid price
+                    last_valid_prices = matching_prices # Keep the matching price(s) as the last valid price(s)
 
-                converted_price_record = self._convert_price(step_ts=step_ts, source_price=matching_price, price_type=price_type, source_has_vat=source_has_vat, import_needs_vat=import_needs_vat, export_needs_vat=export_needs_vat)
+                source_price, source_export_price, source_market_price = matching_prices[0], matching_prices[1], matching_prices[2] # Get the source price(s) from the matching price(s)
+                converted_price_record = self._convert_price(
+                    step_ts=step_ts, source_price=source_price, source_export_price=source_export_price, source_market_price=source_market_price, 
+                    price_type=price_type, source_has_vat=source_has_vat, import_needs_vat=import_needs_vat, export_needs_vat=export_needs_vat )
                 processed_prices.append(converted_price_record)
 
         return processed_prices
@@ -764,8 +847,8 @@ class HeliosEnergyPriceParser:
     def update_price_config(self, helios_config: Dict):
         provider_count, default_count = 0, 0
         if helios_config:
-            providers = self.provider_profiles[self.PRICE_PROVIDERS_ATTR] # Current Provider Profiles
-            adapted_providers, provider_count = helios_config.get(self.PRICE_PROVIDERS_ATTR, {}), 0 # Get the Providers from the json profile
+            providers = self.provider_profiles[self.PROVIDERS_ATTR] # Current Provider Profiles
+            adapted_providers, provider_count = helios_config.get(self.PROVIDERS_ATTR, {}), 0 # Get the Providers from the json profile
             for key, provider in adapted_providers.items():
                 providers[key] = provider # Assign the adapted provider to the provider key
                 _LOGGER.debug(f"[{PRICE_PARSER_NAME}-Update-Price-Config]: Replaced provider '{key}'")
@@ -773,8 +856,8 @@ class HeliosEnergyPriceParser:
             if (provider_count > 0): # Anything changed?
                 _LOGGER.info(f"[{PRICE_PARSER_NAME}-Update-Price-Config]: Loaded {provider_count} providers from Helios Config")
 
-            defaults = self.provider_profiles[self.PRICE_CONFIG_ATTR] # Current Price Defaults for the Providers
-            adapted_defaults, default_count = helios_config.get(self.PRICE_CONFIG_ATTR, {}), 0 # Get the Price Defaults from the json profile
+            defaults = self.provider_profiles[self.PROVIDER_DEFAULTS_ATTR] # Current Price Defaults for the Providers
+            adapted_defaults, default_count = helios_config.get(self.PROVIDER_DEFAULTS_ATTR, {}), 0 # Get the Price Defaults from the json profile
             for key, default in adapted_defaults.items():
                 defaults[key] = default # Assign the adapted default to the default key
                 _LOGGER.debug(f"[{PRICE_PARSER_NAME}-Update-Price-Config]: Replaced default '{key}'")
@@ -792,28 +875,31 @@ class HeliosEnergyPriceParser:
         If nothing specified or nothing found (for Helios and for HBC key) return the Default Provider Profile 
         When nothing found and no default provider key is specified then None is returned
         """
-        provider_profile, provider_key = None, None
+        provider_profile, provider_key = None, None # Both Provider Profile and Key are None as long as no Profile has been found
         clean_key = name_or_key.lower().strip() if name_or_key else None # Convert to lower case and strip spaces
         clean_key = clean_key if clean_key and (len(clean_key) > 0) else default_provider_key # For a None or Emty String use the Default Provider Key
 
-        providers = self.provider_profiles.get('price_providers', {}) # Get all of the available Provider Profiles
+        providers = self.provider_profiles.get(self.PROVIDERS_ATTR, {}) # Get all of the available Provider Profiles
         if clean_key: # Key available? (not available can only occur when default_provider_key is None)
             provider_profile = providers.get(clean_key, None) # Get the Provider Profile for the specified cleaned provider key (Or None when not found)
-            if not provider_profile: # Provider Profile not found for the provider key? 
+            if not provider_profile: # Provider Profile not yet found for the provider key? 
                 # Lookup the Provider after converting the HBC into a Helios key:
                 lookup_map = {k.lower(): v for k, v in self.CONVERT_PROFILE_NAME_TO_KEY.items()} # Create a lower case lookup map:
                 if clean_key in lookup_map: # HBC provider key in Lookup Map
                     converted_key = lookup_map[clean_key]  # Get the Helios key for the HBC key
-                    provider_profile = providers.get(converted_key) # Get the Provider Profile for the Converted Key 
+                    provider_profile = providers.get(converted_key, None) # Get the Provider Profile for the Converted Key 
                     if provider_profile: provider_key = converted_key # Converted provider key found and used
-                else: # HBC Key not found
-                    _LOGGER.error(f"[{PRICE_PARSER_NAME}-Get-Provider-Profile] Error: Profile not found for Provider Key '{clean_key}'! Using the Default Provider '{default_provider_key}'!")
+                else:
+                    converted_key = None # Lookup failed
+                
+                if not provider_profile: # Provider not found for the converted key
+                    _LOGGER.error(f"[{PRICE_PARSER_NAME}-Get-Provider-Profile] Error: Profile not found for Key '{clean_key}' and '{converted_key}'! Using the Default Provider '{default_provider_key}'!")
                     provider_profile = providers.get(default_provider_key) if default_provider_key else None # Get the Default Provider Profile or None when not specified
                     if provider_profile: provider_key = default_provider_key # Default provider key found and used
             else:
                 provider_key = clean_key # Found the original cleaned key
 
-        _LOGGER.info(f"[{PRICE_PARSER_NAME}-Get-Provider-Profile] Provider Profile for Key '{name_or_key}': {provider_key}")               
+        _LOGGER.info(f"[{PRICE_PARSER_NAME}-Get-Provider-Profile] Provider '{name_or_key}' is using Provider Key: '{provider_key}'")               
         return (provider_key, provider_profile) # Return the Key and the Profile (for the helios or HBC key) or the default profile when not found
 
     # Convert the Processed Prices List (with timestamp and 3 prices) into a Simple Price List (without timestamps and with a specific price)
@@ -991,7 +1077,7 @@ MOCK_HBC_MARKET_GID_CLOCK_BE_PRICE_RESPONSE = {
     "prices": [35.00,10.00, 1.00, 0.00, -1.00,-10.00,-35.00], # Simple HBC Price Array (not used by helios)
     "start": "2026-08-16T00:00:00+02:00",
     "datapoints_per_hour": 1,
-    "marks": [ # Marks with the HBC Price Array:
+    "marks1": [ # Marks with the HBC Price Array: (to be used with price type is 'market')
         {"start": "2026-08-15T22:00:00.000Z", "price": 35.00, "end": "2026-09-15T23:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 00:00, Market: 0.3500, Import: 0.4979, Export: 0.3369 
         {"start": "2026-08-15T23:00:00.000Z", "price": 10.00, "end": "2026-09-16T00:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 01:00, Market: 0.1000, Import: 0.2226, Export: 0.0869   
         {"start": "2026-08-16T00:00:00.000Z", "price":  1.00, "end": "2026-09-16T01:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 02:00, Market: 0.0100, Import: 0.1235, Export:-0.0031   
@@ -1002,5 +1088,23 @@ MOCK_HBC_MARKET_GID_CLOCK_BE_PRICE_RESPONSE = {
         {"start": "2026-08-16T05:00:00.000Z", "price":  5.00, "end": "2026-09-16T06:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 07:00, Spot  : 0.0500, Import: 0.1675, Export: 0.0369   
         {"start": "2026-08-16T06:00:00.000Z", "price": 15.00, "end": "2026-09-16T07:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 08:00, Spot  : 0.1500, Import: 0.2776, Export: 0.1369   
         {"start": "2026-08-16T07:00:00.000Z", "price": 25.00, "end": "2026-09-16T08:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 09:00, Spot  : 0.2500, Import: 0.3878, Export: 0.2369   
+    ],
+    "marks": [ # Marks with the HBC Price Array: (price type is 'market' but since all prices are provided the price-field will be used for the import price!)
+        {"start": "2026-08-15T22:00:00.000Z", "market": 35.00  , "price": 49.79 , "sell": 33.687, "end": "2026-09-15T23:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 00:00, Market: 0.35000, Import: 0.4979 , Export: 0.33687
+        {"start": "2026-08-15T23:00:00.000Z", "market": 10.00  , "price": 22.257, "sell":  8.686, "end": "2026-09-16T00:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 01:00, Market: 0.10000, Import: 0.22257, Export: 0.08686  
+        {"start": "2026-08-16T00:00:00.000Z", "market":  1.00  , "price": 12.345, "sell": -0.314, "end": "2026-09-16T01:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 02:00, Market: 0.01000, Import: 0.12345, Export:-0.00314  
+        {"start": "2026-08-16T01:00:00.000Z", "market":  0.00  , "price": 11.243, "sell": -1.314, "end": "2026-09-16T02:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 03:00, Market: 0.00000, Import: 0.11243, Export:-0.01314  
+        {"start": "2026-08-16T02:00:00.000Z", "market" : -1.00 , "price": 10.142, "sell": -2.314, "end": "2026-09-16T03:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 04:00, Market:-0.01000, Import: 0.10142, Export:-0.02314  
+#       {"start": "2026-08-16T03:00:00.000Z", "market" :-10.000, "price":  0.23 , "sell":-11.314, "end": "2026-09-16T04:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 05:00, Market:-0.10000, Import: 0.00230, Export:-0.11314  (Replaced by 4x 15 min prices)
+        {"start": "2026-08-16T03:00:00.000Z", "market" :-10.209, "price":  0.00 , "sell":-11.522, "end": "2026-09-16T03:15:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 05:00, Market:-0.10209, Import: 0.00000, Export:-0.11522  (1st 15 min)
+        {"start": "2026-08-16T03:15:00.000Z", "market" : -9.791, "price":  0.46 , "sell":-11.105, "end": "2026-09-16T03:30:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 05:15, Market:-0.09791, Import: 0.00460, Export:-0.11105  (2nd 15 min)
+        {"start": "2026-08-16T03:30:00.000Z", "market" :-14.749, "price": -5.00 , "sell":-16.062, "end": "2026-09-16T03:45:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 05:30, Market:-0.14749, Import:-0.05000, Export:-0.16062  (3rd 15 min)
+        {"start": "2026-08-16T03:45:00.000Z", "market" : -5.251, "price":  5.46 , "sell": -6.565, "end": "2026-09-16T04:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 05:45, Market:-0.05251, Import: 0.05460, Export:-0.06565  (4th 15 min)
+#       {"start": "2026-08-16T04:00:00.000Z", "market":-35.00  , "price":-27.303, "sell":-36.314, "end": "2026-09-16T05:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 06:00, Market:-0.35000, Import:-0.27303, Export:-0.36314  (Replaced by 2x 30 min prices)
+        {"start": "2026-08-16T04:00:00.000Z", "market":-25.645 , "price":-17.000, "sell":-26.958, "end": "2026-09-16T04:30:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 06:00, Market:-0.25645, Import:-0.17000, Export:-0.26958  (1st 30 min)
+        {"start": "2026-08-16T04:30:00.000Z", "market":-44.355 , "price":-37.606, "sell":-45.668, "end": "2026-09-16T05:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 06:00, Market:-0.44355, Import:-0.37606, Export:-0.45668  (2nd 30 min)
+        {"start": "2026-08-16T05:00:00.000Z",                    "price": 16.75 , "sell": 03.687, "end": "2026-09-16T06:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 07:00, Spot  : 0.05000, Import: 0.16750, Export: 0.03687  
+        {"start": "2026-08-16T06:00:00.000Z", "market": 15.00  , "price": 27.764,                 "end": "2026-09-16T07:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 08:00, Spot  : 0.15000, Import: 0.27764, Export: 0.13686  
+        {"start": "2026-08-16T07:00:00.000Z", "market": 25.00  , "price": 38.777, "sell": 23.686, "end": "2026-09-16T08:00:00.000Z", "mark": "low", "is_now": False}, # Local 16-aug 09:00, Spot  : 0.25000, Import: 0.38777, Export: 0.23686  
     ]
 }

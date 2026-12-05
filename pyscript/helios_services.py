@@ -34,14 +34,17 @@
 #   2026-11-22: JR: V0.96  Improved the Helios Hello World Service to use the pyscript state functions in a hass wrapper and report import and hass errors in the notification message
 #   2026-11-23: JR  v0.96  Helios Optimizer Service now reports a count of initialized entities via a HA notification message (only for a helios version change or when the version entity is not available)
 #   2026-11-23: JR: V0.96  Split of 'PyScript' functions that are used in multiple PyScript Services (introduced helios_hass.py in /pyscript/modules)
-#   2026-11-26: JR: V0.9.6 Added Home Assistant Datetime Utility functions to Helios Hass (ha_now_ts and ha_now_info), used by Helios Forecast and Helios Services
+#   2026-11-26: JR: V0.96  Added Home Assistant Datetime Utility functions to Helios Hass (ha_now_ts and ha_now_info), used by Helios Forecast and Helios Services
 #   2026-11-26: JR: V0.96  Added support for Helios Configuration File for Price Providers, Price Defaults and Helios to HBC Strategy Mapping
 #   2026-11-27: JR: V0.96  Added the helios_optimizer folder and below that folder split into export (HA & MS VSs), test & results (MS VS Regression testing)
+#   2026-11-30: JR: V0.97  Added a log file to helios that saves for each run the high level values of the payload and the length of the dictionaries, uses the new functions (max_size, count, header) of the raw_append_message
 #
 #   Remark: For a full history see helios_main.py 
 
 # Check if imports are enabled (Only Applicable in the Home Assistant PyScript environment):
+service_run_counter = 0 # Initialize the service run counter (after each restart of HA/pyscript or refresh of the py file)
 IMPORTS_FAILED_SERV, HOME_ASSISTANT_SERV = False, False # Imports Not failed yet, Not in HA environment
+CSV_DELIMITER = ";"
 try:
     import sys  # For sys.path.append() to add the Home Assistant /config/pyscript folder to the path to allow /config/pyscript/helios_python to be found !!!
     import traceback # Traceback for Exception Handling (to get the full error message with line-nbr, etc)  
@@ -66,6 +69,7 @@ except (ImportError, Exception) as e:
 
 # Setup the environment (Visual Studio or Home Assistant):
 if not HOME_ASSISTANT_SERV:
+    # TODO: Move these defines to helios_hass.py when also used in other service files !!!
     HELIOS_FOLDER  = 'helios_optimizer'               # Main Input/Output Folder of Helios Optimizer (contains the helios_optimizer_config.json and sub-folder(s))
     HELIOS_EXPORT  = 'helios_optimizer/export/'       # Used by Helios Services AND Helios Main (in Visual Studio)
     HELIOS_RESULTS = 'helios_optimizer/results/'      # Only used by Helios Main for test result (in Visual Studio)
@@ -173,6 +177,7 @@ HELIOS_PLAN_FNAME    = 'helios_optimizer_plan.csv'                 # CSV  Output
 HELIOS_PARAMS_FNAME  = 'helios_optimizer_params.json'              # JSON Output file with the input parameters for the optimizer
 HELIOS_PAYLOAD_FNAME = 'helios_optimizer_payload.json'             # JSON Output file with the output (payload) of  the optimizer
 HELIOS_TABLE_FNAME   = 'helios_optimizer_table.csv'                # CSV  Output file with the plan variables as a spreadsheet table (value for each step), used in service (see also PLAN)
+HELIOS_LOG_FNAME     = 'helios_optimizer_log.csv'                  # CSV  Output file with one line per calculation
 HELIOS_PROFILE_FNAME = 'helios_optimizer_profile.csv'              # JSON file with the Helios Profile (includes price profiles)
 HELIOS_INPUT_FNAME5  = 'helios_optimizer_input_ha_192s15i81.json'  # JSON Input file  with the input parameters for testing purposes (see main), only for run type 0 (others use the base parameters from main)
 HELIOS_INPUT_FNAME6  = 'helios_optimizer_input_ha_price_test.json' # JSON Input file  with the input parameters for testing purposes (see main), only for run type 0 (others use the base parameters from main)
@@ -188,6 +193,8 @@ DEFAULT_HORIZON     = 2 # Default Horizon in Days (1=Today, 2=Today and Tomorrow
 
 IMPORTS_FAILED_MSG  = "PyScript Imports Failed! Helios needs 'Allow all imports' to be enabled. ADAPT the PyScript configuration and restart HA."
 HASS_NO_ACCESS_MSG  = "Hass is NOT accessable by PyScript! Helios needs 'Access Hass as a global variable' to be enabled. ADAPT the PyScript configuration and restart HA."
+
+DEFAULT_LOG_SIZE    = 50000 # 50 kbytes
 
 # Helios Optimizer Service with a return response (payload with the results of the calculation)
 # Definition of the Home Assistant Service that calculates an Optimized Energy Plan
@@ -259,6 +266,8 @@ async def helios_optimizer_service(
     A Home Assistant PyScript Calculate Energy Plan Service that uses SciPy Linear/MILP Programming.
     """
     try:
+        global service_run_counter 
+
         task.unique("helios_optimizer_service_lock", kill_me=True)  # This will kill this new instance (of the helios_optimizer_service_lock) immediately when another instance of the service is already running
 #       log.error(f"Steps 2 = {steps}")
 #       log.error(f"Net metering enabled2={net_metering_enabled}")
@@ -267,6 +276,10 @@ async def helios_optimizer_service(
         service_begin_ts, service_computed_ts, service_end_ts = None, None, None
         calc_code, calc_result, total_fun_cost = 0, None, None # calc_code is changed to RC_SUCCESS below
         export_folder = export_folder if export_folder else HELIOS_EXPORT # Make sure the input/output folder is filled (with default when None specified)
+        insight       = insight       if insight       else INSIGHT_STD   # Make sure the insight mode has a value
+        helios_config = helios_config if helios_config else {} # Empty Configuration when not specified
+
+        service_run_counter += 1 # Increase the run count
 
         # Check if "Allow all imports?" is enabled in the PyScript Configuration:
         if IMPORTS_FAILED_SERV: # Report the import error that occured at the top of the helios_services.py (and/or in helios_common.py)
@@ -517,11 +530,19 @@ async def helios_optimizer_service(
             # WRITE PAYLOAD FILE (All Results) to JSON:
             char_count = await async_write_dict_to_json_file(HELIOS_PAYLOAD_FNAME, payload, folder=export_folder) # Write the output to a JSON file for debugging and regression testing purposes
     
-            # WRITE ENERGY PLAN FILE to CVS File (Only the Optimized Energy Plan Arrays as a Table):
-            headers, row_list = convert_dictoflists_to_listofdicts(payload.get('plan', {}))
+            # WRITE ENERGY PLAN FILE to CSV File (Only the Optimized Energy Plan Arrays as a Table):
+            headers, row_list = convert_dictoflists_to_listofdicts(payload.get('plan', {}), suppress_empty=False)
             if len(row_list) > 0: # Anything to write?
-                line_count = await async_write_csv_file(HELIOS_TABLE_FNAME, row_list=row_list, headers=headers, row_key=None, folder=export_folder)
+                line_count = await async_write_csv_file(HELIOS_TABLE_FNAME, row_list=row_list, headers=headers, row_key=None, folder=export_folder, column_delimiter=CSV_DELIMITER)
     
+            # WRITE LOG FILE to CVS File (Only the Optimized Energy Plan Arrays as a Table):
+            if (insight >= INSIGHT_MAX):
+                if (service_run_counter == 1):
+                    hdr_line = convert_dict_to_csv_line(payload, option="key", column_delimiter=CSV_DELIMITER) # Generate a Header
+                else: hdr_line = None # Only needed for a counter of 1 (Header will be added each restart of HA/pyscript or refresh of this pyscript file)
+                log_line = convert_dict_to_csv_line(payload, column_delimiter=CSV_DELIMITER) # Built a log line for the resulting payload
+                char_count = await async_append_message(HELIOS_LOG_FNAME, msg=log_line, hdr=hdr_line, folder=export_folder, max_size=helios_config.get("max_log_size", DEFAULT_LOG_SIZE), msg_counter=service_run_counter, append=True, separator = CSV_DELIMITER) # Append the resulting payload as one line 
+
     except Exception as e:
         error_message = repr(e)
         log.error(f"[{HELIOS_SERVICE_NAME}] Exception in Write Output Files: {error_message}")
@@ -563,7 +584,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
     if trigger_time == "startup": # Triggered by startup 
         log.warning(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Trigger Time={trigger_time}: Waiting 10 seconds ...")
         task.sleep(10) # Wait 10 seconds (this should be sufficient for the other pyscripts to complete, especially helios_forecast.py which retrieves the new forecast at startup)
-    log.info(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Started after trigger type={trigger_type} at time={trigger_time}")
+    log.info(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Started run {service_run_counter+1} after trigger type={trigger_type} at time={trigger_time}")
 
     # 1. Turn on the helios optimizer running status (switches the button to orange)
 #   ha_set_bool(HELIOS_RUNNING, True, existing_only = True) # Set the Helios Running entity On (only when it exists)
@@ -582,7 +603,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
     else: # Import of other modules did not fail (processing can continue)
         # Load the Helios Configuration which currently only overrides some of the Price Providers and Price Defaults and the Strategy Mapping
         try:
-            helios_config = await async_load_config(HELIOS_CONFIG_FNAME, HELIOS_FOLDER, raise_error=True) # Asynchronous load of the Helios Configuration File (raises an exception when json parsing fails and returns None when file does not exist)
+            helios_config = await async_load_config(HELIOS_CONFIG_FNAME, HELIOS_FOLDER, raise_error=True) # Asynchronous load of the Helios Configuration File (raises an exception when json parsing fails and returns {} when file does not exist)
 
             # Initialize the Helios Optimizer Entities (executed only once until new entities are added in the next release)
             helios_optimizer_init()
@@ -674,13 +695,17 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             else:
                 battery_config = None
 
-            # 2e. Determine Source Price Data by reading the HBC Energy Price Data Entity:
+            # 2e. Get the Source Price Data as generated by HBC and get the selected Price Type and Source and Target Provider (from the user interface of the Helios Dashboard)
+            # Helios will convert the Source Price Data to the Import, Export and Market Prices based on the selected Price Type and Source and Target Provider (see the Helios Optimizer Service for details)
+            # Default values for the Source and Target Provider are the HBC Tariff Data Source (when Source and Target Provider are 'HBC Data Source') but the User can select different Source/Target Providers on the Helios Dashboard
+            # HBC+ (HBC Plus) can use Grid Clock (Country) Prices, which are market prices, for now all Grid Clock Sources are converted to the general Grid Clock Provider Profile (with market prices), user will have to select a target provider depending on the contract
+            # In HBC+ 1.3 and higher: HBC+ will provide all three prices (Import, Export and Market) in the HBC Price Data Source (Helios will uses these as-is)
             price_type      = ha_get_state(HELIOS_INPUT_PRICE_TYPE , default_value=None, raise_error=raise_error) # Get the Source Price Type ('market', 'import' or 'export')
             source_provider = ha_get_state(HELIOS_INPUT_SOURCE_PROV, default_value=None, raise_error=raise_error) # Get the Data   Provider of the Price (Tariff) Data
             target_provider = ha_get_state(HELIOS_INPUT_TARGET_PROV, default_value=None, raise_error=raise_error) # Get the Energy Provider (Contract)
             source_price_sensor = HBC_ENERGY_PRICE_DATA
             if ha_entity_exist(source_price_sensor): # HBC Price Data exists in Home Assistant, retrieve the attributes of the entity as a dictionary
-                hbc_price_data_source = ha_get_state(HBC_PRICE_DATA_SOURCE  , default_value=None, raise_error=raise_error) # Get the Source Provider used in HBC to retrieve the Source Price Data
+                hbc_price_data_source = ha_get_state(HBC_PRICE_DATA_SOURCE  , default_value=None, raise_error=raise_error) # Get the Tariff Data Source used in HBC to retrieve the Source Price Data
                 source_price_data     = ha_get_all_attr(source_price_sensor) # Get the attributes of the Source Price Data Entity as a dictionary 
 
                 # Convert All 'Grid Clock XX' Price Data Sources to 'Grid Clock'
@@ -693,6 +718,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
                 if target_provider == HBC_DATA_SOURCE: target_provider = hbc_price_data_source # Use the HBC Data Source as the Target (Energy) Provider in Helios
 
                 # Determine the steps size (in minutes) for the Price Data (convert HBC Datapoints per hour to step size: 60 / datapoints_per_hour)
+                # Note: HBC Price Data is provided with datetime stamps from which the step size can be derived but the price size will be determined anyway here (but is not really used)
                 try: 
                     hbc_datapoints_per_hour = convert_int(source_price_data.get('datapoints_per_hour', None), "HBC Price Data: Datapoints per Hour", default_int = None, allow_none=True)
                 except:
@@ -726,7 +752,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             battery=battery_config,
             helios_config=helios_config,
         )
-
+        
     except Exception as e:
         # An error occured in calling the Helios Optimizer Service
         # The output is currently not applied to the Helios Output entity (and not visible on the user interface)

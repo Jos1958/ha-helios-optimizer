@@ -116,7 +116,7 @@ def ha_now_ts(now_ts_str: str  = None):
 # since otherwise no blocking read/writes were allowed in the HA!                                                        #
 ##########################################################################################################################
 # Append a Message to a file
-async def async_write_message(path: str, message: str, folder: str = None, add_ts: bool = False, add_nl: bool = True) -> int:
+async def async_append_message(path: str, msg: str, hdr: str = None, folder: str = None, add_ts: bool = False, add_nl: bool = True, max_size: int = None, msg_counter: int = 0, append: bool = True, separator: str = ' ') -> int:
     """
     Append a (formatted) Message to a (Log) File with an optional timestamp and followed by an optional newline.
     Executor handles this off-thread (so the file writing does not hold up the main loop of HA). 
@@ -125,9 +125,10 @@ async def async_write_message(path: str, message: str, folder: str = None, add_t
     # Append the formatted message to a file using the Task Executor (off-thread)
     log.debug(f"Append Message to File '{path}' ...")
     char_count = 0
-    formatted_msg = format_log_message(message, add_ts, add_nl)
+    formatted_msg = format_log_message(msg, add_ts, add_nl, separator=separator)
+    formatted_hdr = format_log_message(hdr, add_ts, add_nl, separator=separator) if hdr else None
     try: # Try running the Task Excecutor
-        char_count = await task.executor(raw_text_writer, path, text=formatted_msg, folder=folder) # Use the task executor to run the raw_file_writer function
+        char_count = await task.executor(raw_append_message, path, msg=formatted_msg, hdr=formatted_hdr, folder=folder, max_size=max_size, msg_counter=msg_counter, append=append) # Use the task executor to run the raw_file_writer function
 #   except (NameError, AttributeError) as e: # If the task or the task.executor does not exist (NOT NEEDED anymore since the task.excecutor() has been added to the HA Mock) 
 #       raw_text_writer(file_name, formatted_msg) # Run the raw_text_writer function without the task executor
     except Exception as e: # Everything failed, could not write the message
@@ -187,7 +188,7 @@ async def async_read_dict_from_json_file(path: str, folder: str = None, raise_er
 async def async_load_config(path: str, folder: str = None, raise_error: bool = False) -> Dict:
     """
     Read a JSON Configuration File into a Dictionary.
-    Returns a dictionary or None (when the file is not found or contains invalid JSON).
+    Returns a dictionary , None (for Errors) or Empty {} when not found.
     Executor handles this off-thread (so the file reading does not hold up the main loop of HA).
     """       
     config_dict = None

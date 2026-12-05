@@ -4,6 +4,7 @@
 - _ Run the **Single** and **Multiple** **Regression** Test Cases with Visual Studio (helios_main)
   - _ Single Run with Run Types (1..7) - Check Expected Costs and Energy Plans (differences?)
   - _ Multiple Run (92x) with Run Types (1..4) - Check Expected Costs 
+  - _ Adapt the **Release#** of Helios Optimizer  (in helios_optimizer.py)
 
 - _ Home **Testing** on **Home Assistant**
     - _ Make sure that Home Assistant is the latest release level (Core: 2026.11.3 OS 18.4)
@@ -41,9 +42,10 @@
   - _ **Copy** the **latest yaml** from the helios dashboard 
   - _ **Open** the \dashboard\helios_dashboard.yaml file and **past** the yaml
   - _ Make sure to include the **first** dashboard line: **views:**
+  - _ Test the Dashboard in a new HA Dashboard 
   
 - _ **PyScript** from c:\$code\VisualStudio2026\HeliosOptimizer\
-  - _ Adapt the **Release#** of Helios Optimizer  (helios_optimizer.py)
+  - _ Check the **Release#** of Helios Optimizer  (helios_optimizer.py)
   - _ Add new UI fields to the **initialisation** (helios_service.py  )
   - _ Copy 2 py files to the **\pyscript** git folder
       - helios_services.py
@@ -68,7 +70,7 @@
   - _ Copy the HeliosOptimizerBanner.jpeg   to the \www git folder
   - _ Copy the HeliosOptimizerBanner70.jpeg to the \www git folder
 
-- _ **Push** the new/changed/delete files to **GitHub **
+- _ **Push** the new/changed/delete files to **GitHub ** (use git_optim.bat)
   - _ c:\> cd \$code\GitHeliosOptimizer
   - _ git add .     
   - _ git commit -m "vy.y.y Helios Optimizer Release (First Public Release, Solcast and Fixes, ...)"

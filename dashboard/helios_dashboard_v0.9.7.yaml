@@ -9,7 +9,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Controls Dashboard v0.9.6 for {{ user }} 
+          ### Helios Controls Dashboard v0.9.7 for {{ user }} 
            
         visibility:
           - condition: state
@@ -658,7 +658,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Detailed Results Dashboard v0.9.6 for {{ user }}
+          ### Helios Detailed Results Dashboard v0.9.7 for {{ user }}
         visibility:
           - condition: state
             entity_id: input_boolean.helios_optimizer_debug_mode
@@ -712,9 +712,10 @@ views:
               action: url
               url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#prices-and-strategy-graph
           - type: custom:apexcharts-card
+            section_mode: true
             grid_options:
               columns: full
-              rows: 10
+              rows: 8
             header:
               show: true
               show_states: false
@@ -730,7 +731,8 @@ views:
             apex_config:
               chart:
                 width: 100%
-                height: 320px
+                redrawOnParentResize: true
+                redrawOnWindowResize: true
               plotOptions:
                 bar:
                   borderRadius: 2
@@ -765,20 +767,29 @@ views:
                     console.log(explained_table);
                     const stepSize = Number(hass.states['input_number.helios_optimizer_energy_plan']?.attributes?.step_size ?? 0);
                     if (!plan) return '';
-                    const dateOptions = {weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false};
+                    const dateTimeOptions = {weekday: 'long', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false};
+                    const dateOptions = {weekday: 'long', day: '2-digit', month: 'short', year: 'numeric'};
                     const timeOptions = {hour: '2-digit', minute: '2-digit', hour12: false};
 
                     const i = dataPointIndex;
+                    const startTime = new Date(plan.timestamp[i]);
+                    const endTime = new Date(startTime.getTime() + stepSize * 60000);
+                    const dateText  = startTime.toLocaleString(undefined, dateOptions).replace(',', '')
+                    const startText = startTime.toLocaleString('en-GB', timeOptions)
+                    const endText   = endTime  .toLocaleString('en-GB', timeOptions)
+
                     const imp = plan.import_prices?.[i];
                     const exp = plan.export_prices?.[i];
                     const market = plan.market_prices?.[i];
                     const helios = plan.strategy?.[i] ?? '-';
-                    const hbc = plan.hbc_sub_strat?.[i] ?? '-';
+                    const hbc_sub_strat = plan.hbc_sub_strat?.[i] ?? '-';
                     const explanation = explained_table[helios] ?? `Unexplained Helios Strategy: ${helios}`;
-                    const startTime = new Date(plan.timestamp[i]);
-                    const endTime = new Date(startTime.getTime() + stepSize * 60000);
-                    const startText = startTime.toLocaleString('en-GB', dateOptions).replace(',', '')
-                    const endText   = endTime.toLocaleString('en-GB', timeOptions)
+
+                    const battery_disch_power  = plan.battery_discharge_kw?.[i] ?? '0';
+                    const battery_charge_power = plan.battery_charge_kw?.[i] ?? '0';
+                    const battery_net_power = battery_charge_power - battery_disch_power
+                    const soc_pct_start = plan.prev_soc_pct?.[i] ?? '-';
+                    const soc_pct_end   = plan.soc_pct?.[i] ?? '-';
 
                     // console.log(startTime, typeof startTime, stepSize, typeof stepSize);
                     // Function for formatting the prices in ct/kWh:
@@ -787,14 +798,17 @@ views:
 
                     return `
                       <div style="padding:10px; min-width:190px;">
-                        ${startText}-${endText}
+                        <b>Step: ${startText}-${endText}</b> (${dateText})
                         <hr style="margin:5px 0;">
                         Import: <b>${fmt(imp)}</b><br>
                         Export: <b>${fmt(exp)}</b><br>
                         Market: <b>${fmt(market)}</b>
                         <hr style="margin:5px 0;">
-                        Helios: <b>${helios}</b><br>
-                        HBC: <b>${hbc}</b>
+                        Helios Strategy: <b>${helios}</b><br>
+                        HBC Sub Strategy: <b>${hbc_sub_strat}</b><br>
+                        Battery Net Power: <b>${battery_net_power.toFixed(1)}</b><br>
+                        Battery SoC from: <b>${soc_pct_start.toFixed(0)}%</b>
+                          to: <b>${soc_pct_end.toFixed(0)}%</b>
                         <hr style="margin:5px 0;">
                         <b>Strategy Explained:</b></br>
                         <div style="padding: 0px; white-space: normal; overflow-wrap: anywhere; max-width: 300px;">
@@ -879,7 +893,7 @@ views:
                     'Self-consumption': '#00BCD4', // Light Blue
                     'Zero import': '#3f51b5', // Blue-Purple
                     'Standby / peak shave': '#9E9E9E', // Dark Grey
-                    'Other': '#FF0000' // Red (Invalid sub-strat)
+                    'Other': '#FF0000' // Red (Invalid sub-strat including 'Stop' and 'Unknown')
                   }; 
 
                   const plan = entity?.attributes?.plan ?? null;    
