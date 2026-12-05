@@ -2,9 +2,9 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
-## 0.9.7 (2026-12-06) 
+## 0.9.7 (2026-12-05) 
 - Added support for 'sell' and 'market' prices in the HBC Price Data Source as supported in HBC+ 1.3 when using Grid Clock prices
-- Added extra Helios Strategies and a related Explanation per Strategy
+- Added extra Helios Strategies and a related Strategy Explanation for each Helios Strategy
 - Use Self-consumption as the default HBC Sub-strategy in case of infeasible or failures in the optimizer
 - Added an explanation of the current strategy to the Helios Dashboard 
 - Adapted the Tooltip of the Helios Prices and Strategy Graph: Step, Prices, Strategies, SoC% (start-end) and a Strategy Explanation

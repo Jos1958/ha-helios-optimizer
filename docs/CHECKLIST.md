@@ -71,6 +71,7 @@
   - _ Copy the HeliosOptimizerBanner70.jpeg to the \www git folder
 
 - _ **Push** the new/changed/delete files to **GitHub ** (use git_optim.bat)
+  - _ Adapt the Commit Message in the bat file before pushing the changes
   - _ c:\> cd \$code\GitHeliosOptimizer
   - _ git add .     
   - _ git commit -m "vy.y.y Helios Optimizer Release (First Public Release, Solcast and Fixes, ...)"
