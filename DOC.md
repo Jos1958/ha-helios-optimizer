@@ -160,25 +160,30 @@ and can be **manually** started with the green **Start Helios** button.<br>
 
 ### Optimization Parameters
 - **Step Size:** Size of Each Step in Minutes (Use 15 or 60 minutes)
+
 - **Max Grid Import:** Maximum Grid Import Power in kW (=kVA)
   <br>This is the Import limit for your **fuse box** (all phases together) and **not** directly related to the battery charge limit.
   See [Fuse Box Limits](#fuse-box-limits) for common connections and their power capacity
   <br>**Warning:** A low maximum grid import (or export) value can make the energy plan infeasible 
   since a power balance must always be maintained by the model and the model can never exceed this value.
   However in case a capacity charges you may want to keep this limit at a lower level (peak shaving).
+
 - **Max Grid Export:** Maximum Grid Export Power in kW (=kVA)
   <br>This is the Export limit for your **fuse box** (all phases together) and **not** directly related to the battery discharge limit.
+
 - **House Daily Usage (Average):** Average Daily Energy Usage in the House (kWh)
   <br>In the future the House Energy Usage will be retrieved from history data but at the moment you need to make an estimate for the average energy usage in the house. 
   <br>See the advanced parameters section if you want to change the distribution of the daily usage over the day.
   <br>Large energy users (EV, WP and Boiler) will be optimized separately in the future and will have to be excluded from the house usage but for now you may want to **include** them in the house usage. 
   <br>**House Usage** (kWh) = Grid Import - Grid Export + Battery Daily Discharge - Battery Charge + Solar Production (all in kWh per Day)
   <br>**Warning:** This is NOT the energy retrieved from the Grid!
+
 - **Solar Mode:** Solar Panel Inverter Mode 
   - All: Solar Production Energy in a step is equal to the Solar Forecast Energy for the step
   - Modulating: Solar Production can be from Zero (0kWh) to the Solar Forecast Energy for the step
   - Binary: Solar Production can be ON (=Solar Forecast Energy) or OFF (0kWh) for the step
   - Disabled: Solar Production Disabled (0kWh) in each step
+
 - **Solar Forecast Source:**
   - **Solcast Integration**: Use this option if you have the Solcast Integration installed and configured.
   <br>Helios will retrieve the Solar Forecast Array using a service (Query Forecast Data) provided by the Solcast Integration!
@@ -227,8 +232,10 @@ The insight mode will also make some additional (debug and trace) information av
   - **Import** Prices (**Default**): Price applicable for importing energy from the grid (ct/kWh) 
   - **Export** Prices: Price applicable for exporting energy from the grid (ct/kWh) 
   - **Market** Prices: Import and Export Prices are based on (calculated from) the Market Price which is a basic price without taxes, provider markup etc..
+
 - **Price Data Provider:** Specify which Source Provider has been used to retrieve the HBC Price Data.
 The default value will be the **'HBC Data Source'** as selected in HBC for the **Tarif Data Source** but you may want to manually overwrite the Source (Data) Provider.
+
 - **Energy Provider (Contract):** Specify which Target Provider you want to use to calculated the prices for the Optimizer.
 The default value will be the **'HBC Data Source'** as selected in HBC for the **Tarif Data Source** but you may want to manually overwrite the Target (Energy) Provider.
 If you are using a Generic Data Provider in HBC (with marketing prices) then you **must** adapt the **Energy Provider** since otherwise
