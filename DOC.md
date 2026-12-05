@@ -159,7 +159,7 @@ and can be **manually** started with the green **Start Helios** button.<br>
 ## Input Parameters
 
 ### Optimization Parameters
-- **Step Size:** Size of Each Step in Minutes (Use 15 or 60 minutes)
+- **Step Size:** Size of Each Step in Minutes (Use 15, 30 or 60 minutes)
 
 - **Max Grid Import:** Maximum Grid Import Power in kW (=kVA)
   <br>This is the Import limit for your **fuse box** (all phases together) and **not** directly related to the battery charge limit.
@@ -255,18 +255,26 @@ No further conversion is required in Helios and the Price Type and Price and Ene
   
 ### Battery Parameters
 - **Battery Enabled:** Enabled or Disabled Batteries, when disabled the battery will not be used by optimizer
+
 - **Battery SoC Target:** Target Battery State of Charge Level at the END of the optimization period.
   <br>Pick a reasonable target percentage (40%-50%) that is needed at the end of a two day optimization period.
   <br>This value is only valid for the end of the optimization period (not for the end of the first day) and will 
   make sure that the optimizer does not empty your battery to maximize the profit.
+
 - **Battery SoC Min:** Minimum Battery State of Charge Level which is valid at EACH step  
+
 - **Battery SoC Max:** Maximum Battery State of Charge Level which is valid at EACH step  
+
 - **Battery Charge Limit:** Maximum Power that can be used to Charge the Battery or Batteries (Limit applies to **all** batteries together)
+
 - **Battery Charge Limit:** Maximum Power that can be used to Discharge the Battery or Batteries (Limit applies to **all** batteries together)
+
 - **Battery Discharge Limit:** Maximum Discharge Limit for **all** of the batteries together
+
 - **Battery Charge Efficiency:** Efficiency Factor for Charging the Battery
   <br>This factor 0.70-1.00) determines how much energy is lost while charging the battery.
   <br>For example: 4kWh is sent to the battery, charge factor of 0.9, SOC is increased with 3.60kWh (=0.9 x 4kWh).
+
 - **Battery Discharge Efficiency:** Efficiency Factor for Discharging the Battery
   <br>This factor 0.70-1.00) determines how much energy is lost while discharging the battery.
   <br>For example: 4kWh is retrieved from the battery, discharge factor of 0.9, SOC is decreased with 4.44kWh (=4kWh / 0.9).
@@ -355,6 +363,10 @@ This field shows the currently active HBC Sub-strategy.
 - **Battery:** Battery Capacity, Start and End State of Charge (SOC), all in kWh 
 - **Solver Status:** Solver (SciPy LP) Message or other Error Message
 - **Versions:** Helios, Python and SciPy Software Levels (e.g. 1.0.0 - 3.14.6 - 1.18.1) 
+- **Strategy Explained for current step:** 
+Helios Optimizer has derived the selected Helios Strategy (and related HBC Sub-strategy) from the optimizer calculation.
+The **Strategy Explanation** explains why the strategy for the current step has been selected.
+In the Helios Prices and Strategy Graph the Tooltip for each column (price per step) will show the strategy explanation for **each** step of the optimization period.
 
 ### Actuals for Current Step
 - **Active Step:** Current Step Number (1..N) based on Current Time which is at or after the start of the current step but before the start of the next step.
@@ -374,11 +386,12 @@ This field shows the currently active HBC Sub-strategy.
 
 ### Prices and Strategy Graph
 ![Helios Optimizer: Prices and Strategy Graph](images/HeliosGraphs2a-Prices.jpeg)
-The Prices and Strategy Graph displays the **Import Prices** (as columns) and the related **Export** and **Market Prices** (as 2 lines).
-These prices are retrieved from the **HBC Price Data** (which contains only Import Prices).
+The Prices and Strategy Graph displays the **Import Prices** (as a column) and the related **Export** and **Market Prices** (as a purple and brown line).
+These prices are retrieved from the **HBC Dynamic Price Data** (which contains only Import Prices).
 Export and Market Prices are calculated from the Import Prices using the Energy Tax (Energie Belasting), VAT (BTW) and the Provider Import and Export Markup (Opslag).
+<br>**TODO:** Specify a more detailed formula here for price calculation here!
 
-<br>**TODO:** These values will be configurable in the near future, specify a more detailed formula here.
+**Note:** HBC+ 1.3 with Grid Clock prices will also have Export and Market Prices in the **HBC Dynamic Price Data** in which case the HBC+ prices are used.
 
 The colors of the Import Price columns represent the selected **HBC Sub-Strategy**:
 - **0=Skipped:** Steps in the past (before start step) are skipped.
@@ -388,6 +401,15 @@ The colors of the Import Price columns represent the selected **HBC Sub-Strategy
 - **4-Self-consumption:** Use the Battery to **prevent** **Import** from and **Export** to the Grid (is the same as **N**ull **O**n **M**eter).
 - **5=Zero import:** Use the Battery to **prevent Import** from the Grid where possible but do not Charge the Battery.
 - **8=Standby / peak shave:** Battery is on **Stand-by** but will try to **prevent power peaks** when peak shaving is enabled.
+
+For each column (which represents a step) a tooltip can be displayed (hover with your cursor above the column or click the column).
+The tooltip displays the following information:
+- Step: Start and End Time (Day and Date)
+- Import, Export and Market Prices for the Energy
+- Helios and HBC Sub-strategy and Battery Net Power
+- Battery State of Charge (Soc) Percentages at the start and end of the step
+- Strategy Explained: Explanation for the selected strategy of the step
+
 
 ### Optimal Energy Plan Graph
 ![Helios Optimizer: Optimal Energy Plan Graph](images/HeliosGraphs2b-OptimalEnergyPlan.jpeg)
