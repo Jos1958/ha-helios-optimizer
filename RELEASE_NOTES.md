@@ -2,6 +2,18 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
+## 0.9.8 (2026-12-??) 
+**Fixes:**
+- Added 'import state' to modules/helios_hass.py since for some installations/environments the state object was not found in helios_hass
+**New Functionality
+- ?
+
+## 0.9.7b (2026-12-11) 
+- Prices and Strategy Graph not loading after upgrade to ApexCharts-card 2.5.x (adapted fillColor logic) 
+
+## 0.9.7a (2026-12-06) 
+- Example config file adapted, fixed json error (helios_optimizer_config.json) in v0.9.7a
+
 ## 0.9.7 (2026-12-05) 
 - Added support for 'sell' and 'market' prices in the HBC Price Data Source as supported in HBC+ 1.3 when using Grid Clock prices
 - Added extra Helios Strategies and a related Strategy Explanation for each Helios Strategy

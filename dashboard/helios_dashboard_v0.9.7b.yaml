@@ -9,7 +9,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Controls Dashboard v0.9.7 for {{ user }} 
+          ### Helios Controls Dashboard v0.9.7b for {{ user }} 
            
         visibility:
           - condition: state
@@ -658,7 +658,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Detailed Results Dashboard v0.9.7 for {{ user }}
+          ### Helios Detailed Results Dashboard v0.9.7b for {{ user }}
         visibility:
           - condition: state
             entity_id: input_boolean.helios_optimizer_debug_mode
@@ -819,50 +819,6 @@ views:
                   }
             series:
               - entity: input_number.helios_optimizer_energy_plan
-                name: Strategy
-                type: line
-                stroke_width: 0
-                color: transparent
-                unit: " "
-                show:
-                  legend_value: false
-                data_generator: >
-                  const plan = entity?.attributes?.plan ?? null;    
-
-                  if (!plan || !plan.timestamp) return [];
-
-                  const hbc_strat_array = plan.hbc_sub_strat;
-
-                  const step_size = entity?.attributes?.step_size ?? 0;
-
-                  const half_step_msec = step_size * 60 * 500; // 1/2 step in
-                  msec
-
-                  // Function to Convert a HBC Sub Strategy to a number:  
-
-                  const mapStrToInt = (str) => {
-                    switch(str) {
-                      case 'Skipped'             : return 0;  // Sell and Discharge
-                      case 'Sell'                : return 1;  // Sell and Discharge
-                      case 'Charge'              : return 2;  // Buy and Charge
-                      case 'Charge PV'           : return 3;
-                      case 'Self-consumption'    : return 4;
-                      case 'Zero import'         : return 5;
-                      case 'Standby / peak shave': return 8;
-                      default: return 9; // Default (e.g. Other)
-                    }
-                  };
-
-                  return plan.timestamp.map((time, i) => {
-                    const hbc_sub_strat = hbc_strat_array[i] ?? "Other";
-
-                    return {
-                      x: new Date(time).getTime() + half_step_msec, 
-                      y: mapStrToInt(hbc_sub_strat), // Convert the HBC Sub Strategy to a number
-                      fillColor: '#ff0000'
-                    };
-                  });
-              - entity: input_number.helios_optimizer_energy_plan
                 name: Import Price
                 type: column
                 float_precision: 1
@@ -871,29 +827,40 @@ views:
                 show:
                   legend_value: false
                 data_generator: >
-                  const colours = {
-                    'Skipped': '#e0e0e0', // Light Grey
-                    'Sell': '#ff9800', // Orange
-                    'Discharge': '#9c27b0', // Purple
-                    'Buy': '#4caf50',  // Dark Green
-                    'Charge': '#8bc34a', // Light Green
+                  const colours = { // for Helios Strategies
+                    // Step in the past:
+                    'Skipped':      '#e0e0e0', // Light Grey
+                    // Discharging:
+                    'Sell':         '#ff9800', // Orange
+                    'Discharge':    '#9c27b0', // Purple
+                    'NOM-A':        '#00bcd4', // Light Blue  (NOM)
+                    // Charging:
+                    'Buy':          '#4caf50', // Dark Green
+                    'Charge':       '#8bc34a', // Light Green
+                    'Charge Limit': '#cddc39', // Yellow
                     'Charge Solar': '#cddc39', // Yellow
-                    'NOM': '#00bcd4', // Light Blue
-                    'NOM-C': '#009688', // Blue-Green
-                    'NOM-D': '#3f51b5', // Blue-Purple
-                    'Disabled': '#9e9e9e', // Dark Grey
-                    'Other': '#FF0000' // Red (Invalid Strategy)
+                    'NOM-B':        '#00bcd4', // Light Blue  (NOM)
+                    // No Battery Activity (Grid Active):
+                    'NOM-CS':       '#009688', // Blue-Green  (NOM-C)
+                    'NOM-CN':       '#009688', // Blue-Green  (NOM-C)
+                    'NOM-D':        '#3f51b5', // Blue-Purple (NOM-D)
+                    'Standby':      '#9e9e9e', // Dark Grey   (Disabled)
+                    // No Battery and Grid Activity:
+                    'NOM-CZ':       '#009688', // Blue-Green  (NOM-C)
+                    'NOM-DZ':       '#3f51b5', // Blue-Purple (NOM-D)
+                    'NOM-BZ':       '#00bcd4', // Light Blue  (NOM)
+                    'Other':        '#FF0000'  // Red (Invalid Helios Strategy including 'Stop' and 'Unknown')
                   }; 
 
-                  const hbc_cols = {
-                    'Skipped': '#E0E0E0', // Light Grey
-                    'Sell': '#FF9800', // Orange
-                    'Charge': '#4CAF50', // Green
-                    'Charge PV': '#CDDC39', // Yellow
-                    'Self-consumption': '#00BCD4', // Light Blue
-                    'Zero import': '#3f51b5', // Blue-Purple
+                  const hbc_cols = { // for HBC Sub-strategies
+                    'Skipped':              '#E0E0E0', // Light Grey
+                    'Sell':                 '#FF9800', // Orange
+                    'Charge':               '#4CAF50', // Green
+                    'Charge PV':            '#CDDC39', // Yellow
+                    'Self-consumption':     '#00BCD4', // Light Blue
+                    'Zero import':          '#3f51b5', // Blue-Purple
                     'Standby / peak shave': '#9E9E9E', // Dark Grey
-                    'Other': '#FF0000' // Red (Invalid sub-strat including 'Stop' and 'Unknown')
+                    'Other':                '#FF0000'  // Red (Invalid HBC Sub-strat including 'Stop' and 'Unknown')
                   }; 
 
                   const plan = entity?.attributes?.plan ?? null;    
@@ -903,28 +870,32 @@ views:
                   const half_step_msec = step_size * 60 * 500; // 1/2 step in
                   msec
 
+
                   if (!plan || !plan.timestamp)  return [];
 
-                  const imp_array   = plan.import_prices || [];
 
-                  const exp_array   = plan.export_prices || [];   
+                  const imp_array       = plan.import_prices || [];
 
-                  const strat_array   = plan.strategy      || [];
+                  const exp_array       = plan.export_prices || [];   
+
+                  const strat_array     = plan.strategy      || [];
 
                   const hbc_strat_array = plan.hbc_sub_strat || [];
+
 
                   return plan.timestamp.map((time, i) => {
                     const strat   = strat_array[i]   ?? "Other";
                     const hbc_strat = hbc_strat_array[i] ?? "Other";
-                    const imp = 100 * (imp_array[i] ?? 0);
+                    const imp = 100 * (imp_array[i] ?? 0);       
+                    const point = [
+                        new Date(time).getTime() + half_step_msec, 
+                        imp
+                    ];
                     
-                    return {
-                      x: new Date(time).getTime() + half_step_msec, 
-                      y: imp,
-                      // fillColor: '#008FFB' // Fixed Colour
-                      // fillColor: colours[strat] || colours['Other'] // Use Strategy to pick the colouor
-                      fillColor: hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
-                    };
+                    // point.fillColor: '#008FFB' // Fixed Colour
+                    // point.fillColor: colours[strat] || colours['Other'] // Use Strategy to pick the colouor
+                    point.fillColor = hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
+                    return point       
                   });
               - entity: input_number.helios_optimizer_energy_plan
                 name: Export Price
@@ -943,18 +914,15 @@ views:
                   const half_step_msec = step_size * 60 * 500; // 1/2 step in
                   msec
 
+
                   if (!plan || !plan.timestamp)  return [];
 
                   const exp_array = plan.export_prices || [];   
 
+
                   return plan.timestamp.map((time, i) => {
-                    const exp = 100 * (exp_array[i] ?? 0);
-                    
-                    return {
-                      x: new Date(time).getTime() + half_step_msec, 
-                      y: exp,
-                      fillColor: '#ff0000'
-                    };
+                    const exp = 100 * (exp_array[i] ?? 0);       
+                    return [new Date(time).getTime() + half_step_msec, exp];
                   });
               - entity: input_number.helios_optimizer_energy_plan
                 name: Market Price
@@ -977,14 +945,10 @@ views:
 
                   const mar_array = plan.market_prices || [];   
 
+
                   return plan.timestamp.map((time, i) => {
                     const exp = 100 * (mar_array[i] ?? 0);
-
-                    return {
-                      x: new Date(time).getTime() + half_step_msec, 
-                      y: exp,
-                      fillColor: '#ff0000'
-                    };
+                    return [new Date(time).getTime() + half_step_msec, exp];
                   });
           - type: grid
             grid_options:
