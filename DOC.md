@@ -402,11 +402,28 @@ The colors of the Import Price columns represent the selected **HBC Sub-Strategy
 - **5=Zero import:** Use the Battery to **prevent Import** from the Grid where possible but do not Charge the Battery.
 - **8=Standby / peak shave:** Battery is on **Stand-by** but will try to **prevent power peaks** when peak shaving is enabled.
 
-For each column (which represents a step) a tooltip can be displayed (hover with your cursor above the column or click the column).
+In the Helios Insight Mode the colors of the Import Price columns represent the selected (high level) **Helios Strategy**:
+(Note: The list contains the high level strategies and mentions between brackets the 
+- **Skipped:** Steps in the past (before start step) are skipped.
+- **Sell:**  Sell Energy **from** the Battery **to** the Grid.
+- **Charge:** Charge **to** the Battery **from** the **Grid** Energy (and optionally with **Solar** Energy).
+- **Charge Limit:** Charge the Battery with **Solar** Energy **only**. Use the battery to prevent export to the Grid where possible but do not Discharge the Battery. Can be used even during the night when the Battery is below the minimum SoC (and Self-consumption is not an option).
+- **Charge Solar:** Charge the Battery with **Solar** Energy **only**. Use the battery to prevent export to the Grid where possible but do not Discharge the Battery. Can be used even during the night when the Battery is below the minimum SoC (and Self-consumption is not an option).
+- **NOM (NOM-A,NOM-B,NOM-Z):** Use the Battery to **prevent** **Import** from and **Export** to the Grid (is the same as **N**ull **O**n **M**eter).
+- **NOM-C (NOM-CS, NOM-CN, NOM-CZ):** Use the Battery to **prevent Export** from the Grid (**Zero Export**) where possible but do **not** Discharge the Battery (Battery is Empty).
+- **NOM-D (NOM-D, NOM-DZ):** Use the Battery to **prevent Import** from the Grid (**Zero Import**) where possible but do **not** Charge the Battery (Battery is Full).
+- **Standby:** Battery is on **Stand-by** but will try to **prevent power peaks** when peak shaving is enabled.
+- **Disabled:** The Battery is disabled or the Battery Capacity is zero or not available. Enable the battery in the input parameters or correct the invalid capacity.
+- **Stop:** The Battery has been stopped due to a problem. This option is currently not used in Helios.
+- **Infeasible:** The Optimizer could not find a feasible Energy Plan because of the configured input limits. Please check your input parameters. Adapt the Grid and/or Battery limits and re-run the optimizer.
+- **Error (Stop, Infeasible, Error or Unknown Strategy):** An Error has occurred. Correct the error (e.g. invalid input parameters) and re-run the optimizer.
+- **Unknown:** An unknown strategy has been set or no strategy has been selected. Usually this is a programming error. Report this as a bug.
+
+For each price column (which represents a step) a tooltip can be displayed (hover with your cursor above the column or click the column).
 The tooltip displays the following information:
 - Step: Start and End Time (Day and Date)
 - Import, Export and Market Prices for the Energy
-- Helios and HBC Sub-strategy and Battery Net Power
+- Helios Strategy and HBC Sub-strategy and Battery Net Power
 - Battery State of Charge (Soc) Percentages at the start and end of the step
 - Strategy Explained: Explanation for the selected strategy of the step
 

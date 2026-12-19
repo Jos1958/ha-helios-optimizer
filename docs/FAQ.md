@@ -61,6 +61,16 @@ Tips how to fix this issue completely are welcome.
 **Fix** the input parameters of the Helios Optimizer and press 'Start' to **recalculate** the optimal energy plan.
 After a succesfull optimization the graphs will be available again.
 
+- Helios **Input Fields** are **reset** to **zero** or their minimum value after each restart of Home Assistant.
+<br>In some installation the input fields are (partially) reset after each reset and may cause an infeasible solution.
+It is still unclear how exactly this happens since there are also many other installations where it is not a problem.
+It has to do will the initialization of the fields (depending on the release number) which not always is working 100% correctly.
+The problem can be fixed by calling the 'input_number.set_value' service for each input field with the problem.
+Or alternatively changing the value on the dashboard (temporarily and change it back later).
+Home Assistant restores the values from .storage/core.restore_state after each restart of Home Assistant and
+for some reason the initialization value is not always set in this file.
+**Warning:** Do NOT adapt this HA system file manually!
+
 ## Behaviour of the Strategy Selection in Helios Optimizer
 **TIP:** Always study the **two graphs** of the Helios Optimizer **together** when trying to understand the strategy selection.
 Helios makes decisions based on the current situation (State of Charge of the Battery) and the forecast for the house usage and solar production.

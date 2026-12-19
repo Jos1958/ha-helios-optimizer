@@ -2,7 +2,16 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
-## 0.9.7b (2026-12-11) 
+## 0.9.8 (2026-12-??) 
+**Fixes:**
+- Removed the 'update_interval: 5' from both graphs since it does not seem to be necessary anymore with ApexCharts v2.5.1
+- Removed the strategy serie from the 'Prices and Strategy' Graph since it is only used in the tooltip which retrieves its own data using hass
+- Improved the area fill in the 'Optimal Energy Plan' Graph by increasing the opacity and replacing type=line by area for some series
+- Improved the strategy explanation text
+**New Functionality
+- Replacing the usage of state in pyscript by a HeliosHass Class which is instantiated with a hass reference (in helios_python/helios_hass2.py)
+
+## 0.9.7b (2026-12-11) - Helios Optimizer Quickfix for ApexCharts-card 2.5.x
 - Prices and Strategy Graph not loading after upgrade to ApexCharts-card 2.5.x (adapted fillColor logic) 
 - **Updated files:** 
   - Dashboard (yaml): helios_dashboard_v0.9.7b.yaml

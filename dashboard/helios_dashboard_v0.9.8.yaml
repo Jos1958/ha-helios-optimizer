@@ -9,7 +9,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Controls Dashboard v0.9.7b for {{ user }} 
+          ### Helios Controls Dashboard v0.9.8 for {{ user }} 
            
         visibility:
           - condition: state
@@ -658,7 +658,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Detailed Results Dashboard v0.9.7b for {{ user }}
+          ### Helios Detailed Results Dashboard v0.9.8 for {{ user }}
         visibility:
           - condition: state
             entity_id: input_boolean.helios_optimizer_debug_mode
@@ -723,7 +723,6 @@ views:
             span:
               start: day
             graph_span: 48h
-            update_interval: 5s
             now:
               show: true
               color: '#009ac7'
@@ -739,6 +738,8 @@ views:
                   columnWidth: 90%
               legend:
                 show: true
+                position: bottom
+                horizontalAlign: center
               xaxis:
                 type: datetime
                 labels:
@@ -827,7 +828,7 @@ views:
                 show:
                   legend_value: false
                 data_generator: >
-                  const colours = { // for Helios Strategies
+                  const helios_colours = { // for Helios Strategies
                     // Step in the past:
                     'Skipped':      '#e0e0e0', // Light Grey
                     // Discharging:
@@ -876,7 +877,7 @@ views:
 
                   const imp_array       = plan.import_prices || [];
 
-                  const exp_array       = plan.export_prices || [];   
+                  // const exp_array    = plan.export_prices || [];   
 
                   const strat_array     = plan.strategy      || [];
 
@@ -886,15 +887,15 @@ views:
                   return plan.timestamp.map((time, i) => {
                     const strat   = strat_array[i]   ?? "Other";
                     const hbc_strat = hbc_strat_array[i] ?? "Other";
-                    const imp = 100 * (imp_array[i] ?? 0);       
-                    const point = [
-                        new Date(time).getTime() + half_step_msec, 
-                        imp
-                    ];
+                    const import_price = 100 * (imp_array[i] ?? 0);
+                    const ts = new Date(time).getTime() + half_step_msec
+                    const point = { // using {x: ts, y: value, fillColor: color}
+                        x: ts, y: import_price,
+                    //  fillColor: '#008FFB' // Fixed Colour
+                    //  fillColor: helios_colours[strat] || helios_colours['Other'] // Use Helios Strategy to pick the colouor
+                        fillColor: hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
+                    };
                     
-                    // point.fillColor: '#008FFB' // Fixed Colour
-                    // point.fillColor: colours[strat] || colours['Other'] // Use Strategy to pick the colouor
-                    point.fillColor = hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
                     return point       
                   });
               - entity: input_number.helios_optimizer_energy_plan
@@ -921,8 +922,9 @@ views:
 
 
                   return plan.timestamp.map((time, i) => {
-                    const exp = 100 * (exp_array[i] ?? 0);       
-                    return [new Date(time).getTime() + half_step_msec, exp];
+                    const export_price = 100 * (exp_array[i] ?? 0);
+                    const ts = new Date(time).getTime() + half_step_msec
+                    return [ts, export_price]; // using [x,y]
                   });
               - entity: input_number.helios_optimizer_energy_plan
                 name: Market Price
@@ -943,12 +945,13 @@ views:
 
                   if (!plan || !plan.timestamp)  return [];
 
-                  const mar_array = plan.market_prices || [];   
+                  const mkt_array = plan.market_prices || [];   
 
 
                   return plan.timestamp.map((time, i) => {
-                    const exp = 100 * (mar_array[i] ?? 0);
-                    return [new Date(time).getTime() + half_step_msec, exp];
+                    const market_price = 100 * (mkt_array[i] ?? 0);
+                    const ts = new Date(time).getTime() + half_step_msec
+                    return [ts, market_price]; // using [x,y]
                   });
           - type: grid
             grid_options:
@@ -1190,7 +1193,6 @@ views:
             span:
               start: day
             graph_span: 48h
-            update_interval: 5s
             now:
               show: true
               color: '#009ac7'
@@ -1198,6 +1200,10 @@ views:
             apex_config:
               chart:
                 width: 100%
+              legend:
+                show: true
+                position: bottom
+                horizontalAlign: center
               plotOptions:
                 bar:
                   borderRadius: 2
@@ -1251,7 +1257,7 @@ views:
                   legend_value: false
                 color: black
                 type: line
-                stroke_width: 3
+                stroke_width: 4
                 data_generator: >
                   const pct_array = entity.attributes.plan.soc_pct;
 
@@ -1289,7 +1295,7 @@ views:
                   legend_value: false
                 color: '#ffec39'
                 type: area
-                opacity: 0.1
+                opacity: 0.4
                 stroke_width: 2
                 data_generator: |
                   const for_array = entity.attributes.plan.solar_forecast_kw;
@@ -1306,7 +1312,7 @@ views:
                   legend_value: false
                 color: '#cddc39'
                 type: area
-                opacity: 0.3
+                opacity: 1
                 stroke_width: 2
                 data_generator: |
                   const prod_array = entity.attributes.plan.solar_production_kw;
@@ -1322,7 +1328,8 @@ views:
                 show:
                   legend_value: false
                 color: '#FF4560'
-                type: line
+                type: area
+                opacity: 0.3
                 stroke_width: 3
                 data_generator: |
                   const house_array = entity.attributes.plan.house_usage_kw;
@@ -1338,8 +1345,8 @@ views:
                 show:
                   legend_value: false
                 color: '#ff9800'
-                type: line
-                opacity: 0.9
+                type: area
+                opacity: 0.7
                 stroke_width: 3
                 data_generator: >
                   const imp_array   = entity.attributes.plan.grid_import_kw; 
@@ -1371,8 +1378,8 @@ views:
                 show:
                   legend_value: false
                 color: '#4caf50'
-                type: line
-                opacity: 0.9
+                type: area
+                opacity: 0.7
                 stroke_width: 3
                 data_generator: >
                   const colours = { sell: '#ff9800', buy: '#4caf50' }; 
