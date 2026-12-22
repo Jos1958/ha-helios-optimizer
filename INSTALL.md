@@ -29,16 +29,16 @@ Access via a Samba share to your Home Assistant drive works best but using the F
   - Picture (built-in) for /local/HeliosOptimizerBanner.jpeg in www-folder
 
 ### Download and Copy the Helios Optimizer files (from GitHub):
-- Download the lastest version on [GitHub](https://github.com/Jos1958/ha-helios-optimizer/releases)
-- Unpack the ha-helios-optimizer-x.x.x.zip file 
-- Use the File Editor or Samba to create folders and copy files:
-- Create the folders (See Folder Overview: **!**) on your HA installation when they do not yet exist: 
+- **Download** the lastest version on [GitHub](https://github.com/Jos1958/ha-helios-optimizer/releases)
+- **Unpack** the ha-helios-optimizer-x.x.x.zip file 
+- Use the **File Editor** or **Samba** to **create folders** and **copy files**:
+- **Create** the folders (See Folder Overview: **!**) on your HA installation when they do not yet exist: 
   <br>**[packages], [www], [pyscript], [modules] & [helios_python]** (both sub-folders of [pyscript])
   <br>[helios_optimizer] - This folder will be created automatically by Helios Optimizer.
-- Copy the applicable files (see File Overview: **V**) to your HA installation.
+- **Copy** the applicable files (see File Overview: **V**) to your HA installation.
 - **Remark:** Do not copy the Node-Red and Dashboard files (see below for instructions how to handle these files)
 
-### File and Folder Overview** on GitHub:
+### File and Folder Overview on GitHub:
 ```text
     <HomeAssistant>                      - Already exist for your HA installation (sometimes called: <config>)
   ! ├──[packages]                        - Home Assistant Packages Folder: Should already exist for HBC or HBC+
@@ -82,7 +82,7 @@ Access via a Samba share to your Home Assistant drive works best but using the F
 
 ### Helios Optimizer Dashboard (Create a **New** Dashboard):
 - Create a **New** Dashboard:
-- Home Assistant - Settings (Instellingen) - Dashboards - [Add Dashboard] empty dashboard
+- Home Assistant - Settings (Instellingen) - Dashboards - **[Add Dashboard]** - empty dashboard
 - Specify:
   - Title (e.g. Helios Optimizer,
   - Icon (e.g. mid:shield-sun-outline)
@@ -91,18 +91,18 @@ Access via a Samba share to your Home Assistant drive works best but using the F
   - Select: Add to Home Assistant Sidebar 
   - **[Create]**
 
-- Select the **New** Dashboard in the HA Sidebar
-- Edit the Dashboard in YAML mode
-- Open dashboard/helios_dashboard.yaml in your local Editor 
+- Select the new Dashboard in the HA Sidebar
+- **Edit** the Dashboard in YAML mode
+- Open dashboard/helios_dashboard.yaml in your local **Editor**
 - Select all content of the helios_dashboard.yaml file 
-- Copy/Paste all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
+- **Copy/Paste** all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
 - **[Save]** the Dashboard yaml
 
 ### Helios Strategy Node-RED Flow for HBC** 
 Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
-<br>**Warning:** HBC+ already has a Helios Strategy Flow **included** in the installation so for **HBC+** this step can be **skipped**!
+<br>**Warning:** HBC+ already has a Helios Strategy Flow **included** in the installation so for **HBC+** this step must be **skipped**!
 - Select "Node-RED"in the HA Sidebar
-- If you already have a Helios Strategy Flow: First delete the existing Helios Strategy Flow
+- If you already have a Helios Strategy Flow: First **delete** the existing Helios Strategy Flow
 - Import a new Node-RED flow for the Helios Strategy:
   - In the Node-RED Menu (right top) - Select **"Import"**
   - Press **"Select a file to import" **
