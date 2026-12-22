@@ -98,17 +98,18 @@ Access via a Samba share to your Home Assistant drive works best but using the F
 - Copy/Paste all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
 - [Save] the Dashboard yaml
 
-### Helios Strategy Flow for HBC** (Add the Helios Strategy to the HBC Strategies):
-**TIP:** HBC+ already has a Helios Strategy Flow **included** in the installation so for HBC+ this step can be **skipped**!
-- If you already have a Helios Strategy Flow: First delete the existing Helios Strategy Flow
-- Create a new Node-RED flow for the Helios Strategy:
+### Helios Strategy Node-RED Flow for HBC** 
+Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
+<br>**Warning:** HBC+ already has a Helios Strategy Flow **included** in the installation so for **HBC+** this step can be **skipped**!
 - Select "Node-RED"in the HA Sidebar
-- In the Node-RED Menu (right top) - Select "Import"
-- Press "Select a file to import" 
-- Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press [Open]
-  <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
-  <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
-- Select "new flow" (or "current flow" when your updating) and press [Import] 
+- If you already have a Helios Strategy Flow: First delete the existing Helios Strategy Flow
+- Import a new Node-RED flow for the Helios Strategy:
+  - In the Node-RED Menu (right top) - Select "Import"
+  - Press "Select a file to import" 
+  - Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press [Open]
+    <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
+    <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
+  - Select "new flow" and press [Import] 
 - If you get a message: "Some of the nodes you are importing already exist in your workspace"
   - Press [View nodes..]
   
