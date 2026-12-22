@@ -32,7 +32,7 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
   - Unpack the ha-helios-optimizer-x.x.x.zip file 
   - Use the File Editor or Samba to create folders and copy files:
     - Create the folders (See Folder Overview: **!**) on your HA installation when they do not yet exist: 
-<br>  [packages], [www], [pyscript], [modules] & [helios_python] (both sub-folders of [pyscript])
+<br>  **[packages], [www], [pyscript], [modules] & [helios_python]** (both sub-folders of [pyscript])
 <br>  [helios_optimizer] - This folder will be created automatically by Helios Optimizer.
     - Copy the applicable files (see File Overview: **V**) to your HA installation.
   - **Remark:** Do not copy the Node-Red and Dashboard files (see below for instructions how to handle these files)
@@ -41,35 +41,35 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
   
 ```text
     <HomeAssistant>                      - Already exist for your HA installation (sometimes called: <config>)
-  ! ├──[packages]                        
-  - │  ├─house_battery_control.yaml      - Home Battery Control (HBC) package file (must already exist, Helios Strategy will be added)
-  V │  ├─helios_optimizer.yaml           - Helios Templates, Input Numbers and Selects
-  - │  └─[hbc_plus]                      - HBC+ Package  Folder (must already exist when using HBC+ instead of HBC)
+  ! ├──[packages]                        - Home Assistant Packages Folder: Should already exist for HBC or HBC+
+  - │  ├─house_battery_control.yaml      - Home Battery Control (HBC) package file: Should already exist
+  V │  ├─helios_optimizer.yaml           - Helios Package File with Templates, Input Text, Numbers, Booleans and Selects
+  - │  └─[hbc_plus]                      - HBC+ Package Folder: Should already exist when using HBC+ instead of HBC
   ! ├──[pyscript]                        - PyScript Folder: Create folder when not already exist
-  V │  ├─helios_services.py              - Helios Services file which defines the Helios Optimizer Services 
-  V │  ├─helios_forecast.py              - Helios Forecast file which retrieves the Helios Solar Forecast from the Forecast.Solar Integration
-  V │  ├─helios_history.py               - Helios History  file which collects history for the Helios House Usage Forecast
-  ! │  ├─[modules]                       - Pyscript Modules: Create as sub-folder of [pyscript] when not already exist 
-  V │  │ └─helios_hass.py                - Helios PyScript Module (shared pyscript functions for services)
+  V │  ├─helios_services.py              - Helios Services PyScript which defines the Helios Optimizer Services 
+  V │  ├─helios_forecast.py              - Helios Forecast PyScript which retrieves the Helios Solar Forecast from Forecast.Solar and Solcast Integration
+  - │  ├─helios_history.py               - Helios History  PyScript which collects history for the Helios House Usage Forecast (future)
+  ! │  ├─[modules]                       - Pyscript Modules Sub-Folder: Create as sub-folder of [pyscript] when not already exist 
+  V │  │ └─helios_hass.py                - Helios PyScript PyScript Module (shared pyscript functions for services)
   ! │  └─[helios_python]                 - Helios Python Modules: Create as sub-folder of [pyscript] when not already exist 
-  V │    ├─helios_optimizer.py           - Helios Optimizer with the Calculation of the Energy Plan (Pure Python functions)
-  V │    ├─helios_common.py              - Common Python functions for Helios Optimizer
-  V │    └─helios_prices.py              - Energy Price Parser Class (for HBC Price and Provider Price Data)
-  ! ├──[www]                             - Create folder when not already exist 
-  V │  ├─HeliosOptimizerBanner.jpeg      - Banner picture for the Dashboard 
-  V │  └─HeliosOptimizerBanner70.jpeg    - Alternative banner picture for the Dashboard (70% height)
-  - ├──[helios_optimizer]                - This folder will be automatically created for the input and output files of the optimizer!
+  V │    ├─helios_optimizer.py           - Helios Optimizer Python with the Calculation of the Energy Plan (Pure Python functions)
+  V │    ├─helios_common.py              - Helios Common Python functions for Helios Optimizer
+  V │    └─helios_prices.py              - Energy Price Parser Class (for HBC and Provider Price Data)
+  ! ├──[www]                             - Home Assistant Media Folder: Create folder when not already exist 
+  V │  ├─HeliosOptimizerBanner.jpeg      - Helios Banner picture for the Dashboard 
+  V │  └─HeliosOptimizerBanner70.jpeg    - Alternative Helios Banner picture for the Dashboard (70% height)
+  - ├──[helios_optimizer]                - Helios Input/Output Folder: This folder will be automatically created by the optimizer!
   - │  ├─helios_optimizer_config.json    - OPTIONAL helios optimizer configuration (loaded by Helios, only needed when price defaults are not sufficient)
-  - │  └─[export]                        - This folder will be automatically created for the output files of the optimizer!
-  - │    ├─helios_optimizer_params.json  - input  file for debugging (generated by Helios)
-  - │    ├─helios_optimizer_payload.json - output file for debugging (generated by Helios)
-  - │    ├─helios_optimizer_table.csv    - energy plan file for debugging (generated by Helios)
-  - │    └─helios_optimizer_log.csv      - log file with high level results (one line) per calculation of the Helios Optimizer
+  - │  └─[export]                        - Helios Output Sub-folder: This folder is automatically created by the optimizer!
+  - │    ├─helios_optimizer_params.json  - Input parameters file for debugging (generated by Helios)
+  - │    ├─helios_optimizer_payload.json - Optimizer result file for debugging (generated by Helios)
+  - │    ├─helios_optimizer_table.csv    - Energy plan file for debugging (generated by Helios)
+  - │    └─helios_optimizer_log.csv      - Log file with high level results (one line) per calculation of the Helios Optimizer
   - ├──[dashboard]                       - NOT a Home Assistant Folder (see below what to do with it)
-  - │  └─helios_dashboard.yaml           - contains the helios dashboard
+  - │  └─helios_dashboard.yaml           - Helios dashboard file: Use to copy/past to a Home Assistant Dashboard
   - ├──[node-red]                        - NOT a Home Assistant Folder (see below what to do with it)
-  - │  └─02 strategy-helios-vx.xx.x.json - contains the helios strategy flow for Node-RED    
-  - ├──[custom_components]               - Probably already exist for other Custom Components (not needed yet)
+  - │  └─02 strategy-helios-vx.xx.x.json - Helios strategy flow for Node-RED: Use to import into Node-RED (Only for HBC, not for HBC+)
+  - ├──[custom_components]               - Home Assistant Custom Components Folder: Probably already exist for other Custom Components (not needed yet)
   - │  └─[helios_optimizer]              - This is for the future version as a Custom Component (not needed yet)
 ```
 
@@ -184,16 +184,17 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
     <br>Refresh the browser page (Ctrl-F5) if the graph is not yet displayed.
   - The *Current* Values (for the Active Step) can be found in the 'Actuals' section.
 
-- **Important Remark:** Only when you have a working **Dynamic** or **Price** Strategy in **HBC(+)** the HBC Price Data will be generated.
-<br>You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC or on the **Home** Tab of HBC+.
-The selected data source must be available on your Home Assistant System (e.g. via Marketplace or via a custom integration) 
-and price data must be displayed in the **Price** Graph (HBC-Tab: Timed/Dynamic, HBC+-Tab: Home) 
+###Important Remarks:###
+- Only when you have a working **Dynamic** or **Price** Strategy in **HBC(+)** the HBC Price Data will be generated.
+- You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC or on the **Home** Tab of HBC+.
+- The selected data source must be available on your Home Assistant System (e.g. via Marketplace or via a custom integration) 
+- Price data must be displayed in the **Price** Graph (HBC-Tab: Timed/Dynamic, HBC+-Tab: Home) 
 and in the **Price Marks Visualization** Table (HBC-Tab: Timed/Dynamic in Insight Mode, HBC+-Tab: Home-Prices).
-<br>Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
-<br>**Please Note:** Helios **cannot** run without (recent) price data in HBC!
-<br>HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
-<br>On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (under 'Charge and Sell Strategies') select **'state of charge'** for 'Charge until' and 'Sell until'
-<br>The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
+- Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
+- **Please Note:** Helios **cannot** run without (recent) price data in HBC!
+- HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
+- On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (under 'Charge and Sell Strategies') select **'state of charge'** for 'Charge until' and 'Sell until'
+- The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
 
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   
