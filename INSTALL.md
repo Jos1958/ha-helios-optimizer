@@ -153,11 +153,11 @@ input_select:
 ### Select the Helios Strategy (in **HBC**):
 - Goto the HBC or HBC+ Home Page
 - HBC: 
-- Under "Master Battery Control" - "Choose strategy" 
-  - Select "Helios" from the dropdown
+  - Under "Master Battery Control" - "Choose strategy" 
+    - Select "Helios" from the dropdown
 - HBC+: 
-- Under "Control mode" - Select "External"
-- Under "External control mode" - Select "Helios"
+  - Under "Control mode" - Select "External"
+  - Under "External control mode" - Select "Helios"
 - If you want to start with a test of Helios in read-only mode.
 <br>Keep your dynamic or price strategy in HBC(+).
 <br>Make sure you have a (dynamic) price configured since Helios will use the HBC(+) Price Data!
