@@ -323,12 +323,13 @@ They are used as input for the Helios Optimizer:
 
 The following parameters are Helios Entities for HBC which are **derived** from the Helios Optimal Energy Plan and are used by the Helios Strategy in HBC:
 - **HBC Sub Strategy by Helios:** The current Sub Strategy as calculated by Helios for HBC
-- **HBC Net Power for Battery by Helios:**  The current Net Battery Power as calculated by Helios for HBC
+- **HBC Net Power for Battery by Helios:**  The current Net Battery Power as calculated by Helios for HBC (+=Charging, -=Discharging)
 
 Every time when the Helios Optimizer is run these HA Entities are updated.
 The Helios Strategy Flow in HBC will pickup these field and makes them available to the Executions section of the flow.
 The Home Battery Start flow will call this executor (in Call "Link in" node) and will further process the selected Sub-Strategy.
 The Net Power value is provided to HBC with a value calculated by Helios (for Charge/Buy and Discharge/Sell) but HBC can only charging and discharge at maximum power. 
+**Note:** *HBC+ will pickup the Net Power and use it to charge or discharge the Battery with the specified power setpoint.*
 For the other Sub-Strategies (e.g. Self-consumption, Zero import, Standby / peak shave and Charge PV) the Net Power value is not applicable/needed.
 
 ### HBC Settings

@@ -7,19 +7,18 @@ Installing Helios from a laptop or desktop is recommended so you can easily
 create folders, copy files, and edit the HBC configuration file. 
 A Samba share to your Home Assistant drive works best but using the File Editor is also an option.
 - **Prerequisites for Helios Optimizer** (Before the Helios Installation):
-  - **HACS** installation on your Home Assistant System
-  - **Home Battery Control (HBC)** installation with an 'active' dynamic price datasource
+  - **Markplace** available (previously called **HACS**) on your Home Assistant System
+  - **Home Battery Control (HBC or HBC+)** installation with an 'active' dynamic price datasource
     <br>Helios retrieves the dynamic import prices from HBC and uses it to calculate the related market and export prices.
-    <br>Only when a dynamic price strategy (Dynamic or Helios) is 'active' the HBC Price Data will be refreshed!
-  - **Forecast.Solar** Integration Installation and Configuration for your Solar Panels
-    <br>**WARNING**: Currently ONLY Forecast.Solar is supported as a Solar Forecast (Solcast support is expected soon)!
+    <br>Only when a dynamic price strategy (Dynamic or Helios) is 'configured' the HBC Price Data will be refreshed!
+  - **Forecast.Solar** or **Solcast** Integration installed and Configured for your Solar Panels
     <br>For Forecast.Solar: Check that sensor.energy_production_today and sensor.energy_production_tomorrow contain valid values.
-  - **File Editor** (or Samba) via HACS: to create folders and upload files
+  - **File Editor** (or **Samba**) via Apps: to create folders and upload files
   - **PyScript** by @craigbarratt [installation via HACS](https://github.com/custom-components/pyscript) with **Imports** and **hass** access enabled:
     <br>**VERY IMPORTANT:** The Helios Optimizer PyScript Application **CANNOT** run without these options enabled!
     - Integrations: Pyscript Python scripting - pyscript - [Configurate]
-      - **V** Allow All Imports? (Mandatory)
-      - **V** Access hass as a global variable? (Mandatory)
+      - **V** Allow All Imports? (**Mandatory**)
+      - **V** Access hass as a global variable? (**Mandatory**)
       - _ Use legacy decorators? (Not required)
   - For the Helios **Dashboard** (UI-components):
     - **ApexCharts Card** by @RomRider [via HACS](https://github.com/RomRider/apexcharts-card)
@@ -31,83 +30,84 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
 - **Download and Copy the Helios Optimizer files** (from GitHub):
   - Download the lastest version on [GitHub](https://github.com/Jos1958/ha-helios-optimizer/releases)
   - Unpack the ha-helios-optimizer-x.x.x.zip file 
-  - Use the File or Samba to create folders and copy files:
+  - Use the File Editor or Samba to create folders and copy files:
     - Create the folders (See Folder Overview: **!**) on your HA installation when they do not yet exist: 
-<br>  [packages], [pyscript], [modules] & [helios_python] (sub-folders of [pyscript]) and [www]
+<br>  [packages], [www], [pyscript], [modules] & [helios_python] (both sub-folders of [pyscript])
+<br>  [helios_optimizer] - This folder will be created automatically by Helios Optimizer.
     - Copy the applicable files (see File Overview: **V**) to your HA installation.
-  - **Remark:** Do not copy the Node-Red and Dashboard files (see below for instructions)
+  - **Remark:** Do not copy the Node-Red and Dashboard files (see below for instructions how to handle these files)
 
   - **File and Folder Overview** on GitHub:
   
-```
-  -[HomeAssistant]                     - Already exist for your HA installation (sometimes called: [config]):
-  !  [packages]
-  -    house_battery_control.yaml      - Home Battery Control (HBC) package file (must already exist, Helios Strategy will be added)
-  V    helios_optimizer.yaml           - Helios Templates, Input Numbers and Selects
-  -    helios_optimizer_forecast.yaml  - forecast.solar REST API and Template <== This file is optional and not needed any more !!!!
-  !  [pyscript]
-  V    helios_services.py              - Helios Services file which defines the Helios Optimizer Services 
-  V    helios_forecast.py              - Helios Forecast file which retrieves the Helios Solar Forecast from the Forecast.Solar Integration
-  V    helios_history.py               - Helios History  file which collects history for the Helios House Usage Forecast
-  !    [modules]         
-  V      helios_hass.py                - Helios PyScript Module (shared pyscript functions for services)
-  !    [helios_python]
-  V      helios_optimizer.py           - Helios Optimizer with the Calculation of the Energy Plan (Pure Python functions)
-  V      helios_common.py              - Common Python functions for Helios Optimizer
-  V      helios_prices.py              - Energy Price Parser Class (for HBC Price and Provider Price Data)
-  !  [www]
-  V    HeliosOptimizerBanner.jpeg      - banner picture for the Dashboard 
-  V    HeliosOptimizerBanner70.jpeg    - alternative banner picture for the Dashboard (70% height)
-  -  [helios_optimizer]                - This folder will be created for the input and output files of the optimizer!
-  -    helios_optimizer_config.json    - OPTIONAL helios optimizer configuration (loaded by Helios, only needed when price defaults are not sufficient)
-  -    [export]                        - This folder will be created for the output files of the optimizer!
-  -      helios_optimizer_params.json    - input  file for debugging (generated by Helios)
-  -      helios_optimizer_payload.json   - output file for debugging (generated by Helios)
-  -      helios_optimizer_table.csv      - energy plan file for debugging (generated by Helios)
-  -      helios_optimizer_log.csv        - log file with high level results (one line) per calculation of the Helios Optimizer
-  -  [dashboard]                       - this is NOT a Home Assistant Folder (see below what to do with it)
-  -    helios_dashboard.yaml           - contains the helios dashboard
-  -  [node-red]                        - this is NOT a Home Assistant Folder (see below what to do with it)
-  -    02 strategy-helios-vx.xx.x.json - contains the helios strategy flow for Node-RED    
-  -  [custom_components]               - Probably already exist for other Custom Components
-  -    [helios_optimizer]              - This is for the future version as a Custom Component (not needed yet)
+```text
+    <HomeAssistant>                      - Already exist for your HA installation (sometimes called: <config>)
+  ! ├──[packages]                        
+  - │  ├─house_battery_control.yaml      - Home Battery Control (HBC) package file (must already exist, Helios Strategy will be added)
+  V │  ├─helios_optimizer.yaml           - Helios Templates, Input Numbers and Selects
+  - │  └─[hbc_plus]                      - HBC+ Package  Folder (must already exist when using HBC+ instead of HBC)
+  ! ├──[pyscript]                        - PyScript Folder: Create folder when not already exist
+  V │  ├─helios_services.py              - Helios Services file which defines the Helios Optimizer Services 
+  V │  ├─helios_forecast.py              - Helios Forecast file which retrieves the Helios Solar Forecast from the Forecast.Solar Integration
+  V │  ├─helios_history.py               - Helios History  file which collects history for the Helios House Usage Forecast
+  ! │  ├─[modules]                       - Pyscript Modules: Create as sub-folder of [pyscript] when not already exist 
+  V │  │ └─helios_hass.py                - Helios PyScript Module (shared pyscript functions for services)
+  ! │  └─[helios_python]                 - Helios Python Modules: Create as sub-folder of [pyscript] when not already exist 
+  V │    ├─helios_optimizer.py           - Helios Optimizer with the Calculation of the Energy Plan (Pure Python functions)
+  V │    ├─helios_common.py              - Common Python functions for Helios Optimizer
+  V │    └─helios_prices.py              - Energy Price Parser Class (for HBC Price and Provider Price Data)
+  ! ├──[www]                             - Create folder when not already exist 
+  V │  ├─HeliosOptimizerBanner.jpeg      - Banner picture for the Dashboard 
+  V │  └─HeliosOptimizerBanner70.jpeg    - Alternative banner picture for the Dashboard (70% height)
+  - ├──[helios_optimizer]                - This folder will be automatically created for the input and output files of the optimizer!
+  - │  ├─helios_optimizer_config.json    - OPTIONAL helios optimizer configuration (loaded by Helios, only needed when price defaults are not sufficient)
+  - │  └─[export]                        - This folder will be automatically created for the output files of the optimizer!
+  - │    ├─helios_optimizer_params.json  - input  file for debugging (generated by Helios)
+  - │    ├─helios_optimizer_payload.json - output file for debugging (generated by Helios)
+  - │    ├─helios_optimizer_table.csv    - energy plan file for debugging (generated by Helios)
+  - │    └─helios_optimizer_log.csv      - log file with high level results (one line) per calculation of the Helios Optimizer
+  - ├──[dashboard]                       - NOT a Home Assistant Folder (see below what to do with it)
+  - │  └─helios_dashboard.yaml           - contains the helios dashboard
+  - ├──[node-red]                        - NOT a Home Assistant Folder (see below what to do with it)
+  - │  └─02 strategy-helios-vx.xx.x.json - contains the helios strategy flow for Node-RED    
+  - ├──[custom_components]               - Probably already exist for other Custom Components (not needed yet)
+  - │  └─[helios_optimizer]              - This is for the future version as a Custom Component (not needed yet)
 ```
 
 - **Check the configuration.yaml** (Include packages and allow external dirs):
-<br>Make sure that the packages folder is included in your configuration.yaml (already needed for HBC) and allow for external directories (/config/export).
-<br>Helios will write output files (for debugging and testing purposes) to the export folder (not sure if this configuration is needed for pyscript).
+<br>Make sure that the packages folder is included in your configuration.yaml (already needed for HBC).
 ```
   homeassistant:
     packages: !include_dir_named packages
-    allowlist_external_dirs:
-      - /config/export    
 ```
 
-- **Helios Optimizer Dashboard** (Create a **New** Dashboard or **Add to** the **HBC** Dashboard):
+- **Helios Optimizer Dashboard** (Create a **New** Dashboard):
   - Create a **New** Dashboard:
     - Home Assistant - Settings (Instellingen) - Dashboards - [Add Dashboard] empty dashboard
     - Specify:
       - Title (e.g. Helios Optimizer,
       - Icon (e.g. mid:shield-sun-outline)
-      - URL (e.g. helios-dashboard), 
+      - URL (use helios-optimizer to allow external references to work), 
+    <br>The URL **cannot** be changed afterwards (or only by creating a new dashboard) 
       - Select: Add to Home Assistant Sidebar 
       - [Create]
 
-  - Select the **New** Dashboard or the **HBC** Dashboard in the HA Sidebar
+  - Select the **New** Dashboard in the HA Sidebar
   - Edit the Dashboard in YAML mode
   - Open dashboard/helios_dashboard.yaml in your local Editor 
   - Select all content of the helios_dashboard.yaml file 
-  - For a **New** Dashboard: Copy/Paste all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
-  - Alternative for adding to the **HBC** Dashboard: Copy/Paste the content **at the bottom** of the HBC Dashboard yaml 
-    but **exclude** the line with **views:** since this line is already available at the top of the HBC dashboard!
+  - Copy/Paste all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
   - [Save] the Dashboard yaml
 
-- **Helios Strategy for HBC** (Add the Helios Strategy to the HBC Strategies):
-  - Create a new Node-RED flow for Helios Strategy:
+- **Helios Strategy Flow for HBC** (Add the Helios Strategy to the HBC Strategies):
+<br>**TIP:** HBC+ already has a Helios Strategy Flow **included** in the installation so this step can be **skipped**!
+  - If you already have a Helios Strategy Flow: First delete the existing Helios Strategy Flow
+  - Create a new Node-RED flow for the Helios Strategy:
     - Select "Node-RED"in the HA Sidebar
     - In the Node-RED Menu (right top) - Select "Import"
     - Press "Select a file to import" 
     - Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press [Open]
+    <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
+    <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
     - Select "new flow" (or "current flow" when your updating) and press [Import] 
     - If you get a message: "Some of the nodes you are importing already exist in your workspace"
       - Press [View nodes..]
@@ -117,7 +117,7 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
       V > Strategy Helios v4.15.1
       _   Home Assistant  ! _ replace
       ```
-    - Do **NOT** change the selections/checks!
+    - Do **NOT** change the selections/checks in this window!
       <br>Leave the "Strategy Helios" **checked** and leave "Home Assistant" **unchecked**.   
       <br>Your existing Home Assistant Server connection will be automatically used by the helios nodes!
 
@@ -125,23 +125,30 @@ A Samba share to your Home Assistant drive works best but using the File Editor 
     - Press [Deploy] 
   
   - **Add Helios to the HBC House Battery Strategies** (In the HBC configuration):
+    <br>**TIP:** HBC+ already has a Helios Strategy **included** in the installation so this step can be **skipped**!
     - Use the File Editor in Home Assistant
-    - Open the folder: **"packages"**
-    - Open the file: **"house_battery_control.yaml"**
+    - Open the folder: **[packages]**
+    - Open the file: **house_battery_control.yaml**
     - Search for "house_battery_strategy:"
     - Add an **extra option** to the existing options of the **input_select.house_battery_strategy** entity:
-      - Helios # Requires a dynamic tariff contract, the Cheapest Hours HACS add-on and the Helios Optimizer Installation
+      - **Helios** # Requires a dynamic tariff contract, the Cheapest Hours HACS add-on and the Helios Optimizer Installation
     - [Save] the file "house_battery_control.yaml"
-    - **WARNING:** Repeat this step after each **upgrade** installation of HBC!
+    - **WARNING:** Repeat this step after each **upgrade** of HBC where the house_battery_control.yaml file is replaced!
 
 - **Restart** Home Assistant
 
 - **Select the Helios Strategy** (in **HBC**):
-  - Goto the HBC Home Page
-  - Under "Master Battery Control" - "Choose strategy" - Select "Helios" from the dropdown
-<br>If you want to start with a test of Helios in read-only mode.
-Select the "Dynamic" strategy in HBC, this will generate the HBC Price Data.
-Now you can continue in the next step but HBC will still apply the dynamic sub-strategies.  
+  - Goto the HBC or HBC+ Home Page
+  - HBC: 
+    - Under "Master Battery Control" - "Choose strategy" 
+      - Select "Helios" from the dropdown
+  - HBC+: 
+    - Under "Control mode" - Select "External"
+    - Under "External control mode" - Select "Helios"
+  - If you want to start with a test of Helios in read-only mode.
+    <br>Keep your dynamic or price strategy in HBC(+).
+    <br>Make sure you have a (dynamic) price configured since Helios will use the HBC(+) Price Data!
+    <br>Now you can continue in the next step but HBC will still apply the dynamic sub-strategies.  
 
 - **Check the Helios Optimizer Dashboard** (within 8s after restart the automation should run):
 
@@ -163,26 +170,30 @@ Now you can continue in the next step but HBC will still apply the dynamic sub-s
     <br>The preferred optimization horizon is 2 days (48 x 60m or 192 x 15m)!
     <br>Use only a specifiy start step for simulation/test runs!
   - House Daily Usage Distribution (e.g. [ 1, 1 ,1, 1, 1, 1, 1, 3, 3, 2, 2, 2, 3, 2, 2, 2, 2, 3,12,12, 8, 8, 3, 1])
-  - Price Source Data parameters (changes only needed when you have generic market prices in HBC instead of provider prices).
+  - Price Source Data parameters (changes only needed when you have generic market prices in HBC(+) instead of provider prices).
   - **Prices** used by Helios per step can be checked in the Optimal Energy Plan Table.
     <br>If the prices are not as expected then you may need to adapt **price type**, **data provider** and/or **energy provider**.
+  - If you are using **Grid Clock** as price provider in HBC+ then Helios will use all prices from HBC+ (import/buy, export/sell and market).
+    No further price configuration in Helios will be required but make sure that HBC+ has the correct prices.
   
 - **Run Helios Optimizer** (using the green button "**Start** Helios Optimizer Task"):
-  - The button will turn yellow (at least 1 sec) while the Helios Optimizer is running.
+  - The button will turn yellow (at least 1 sec although the run may be much shorter) while the Helios Optimizer is running.
   - Check out the results in the Results Overview and the Optimized Energy Plan (as a Graph and as a Table)
     <br>Especially check the 'Result' and the 'Solver Status' boxes on the Results Overview!
     <br>The 'Solver Status' will display an error/exception message if the Optimizer failed.
     <br>Refresh the browser page (Ctrl-F5) if the graph is not yet displayed.
   - The *Current* Values (for the Active Step) can be found in the 'Actuals' section.
 
-- **Important Remark:** Only when you have a working **Dynamic** Strategy in **HBC** the HBC Price Data will be generated.
-<br>You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC.
-The selected data source must be available on your Home Assistant System (e.g. via HACS or via a custom integration) and price data must be displayed in the **Price Intervals** Graph and in the **Price Marks Visualization** Table (only in Insight Mode).
-Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** for your specific data provider.
-In previous versions (before v0.9.5) of the Helios Optimizer is was necessary to adapt the **Data source settings** in the flow **Helios Strategy** but this is no longer needed since the Helios Optimizer will use the HBC Price Data generated by the **Dynamic Strategy** in HBC.
+- **Important Remark:** Only when you have a working **Dynamic** or **Price** Strategy in **HBC(+)** the HBC Price Data will be generated.
+<br>You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC or on the **Home** Tab of HBC+.
+The selected data source must be available on your Home Assistant System (e.g. via Marketplace or via a custom integration) 
+and price data must be displayed in the **Price** Graph (HBC-Tab: Timed/Dynamic, HBC+-Tab: Home) 
+and in the **Price Marks Visualization** Table (HBC-Tab: Timed/Dynamic in Insight Mode, HBC+-Tab: Home-Prices).
+<br>Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
 <br>**Please Note:** Helios **cannot** run without (recent) price data in HBC!
-<br>HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC!
-<br>On the HBC **'Charge/Sell'** Tab under 'Charge and Sell Strategies' select **'state of charge'** for 'Charge until' and 'Sell until'
+<br>HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
+<br>On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (under 'Charge and Sell Strategies') select **'state of charge'** for 'Charge until' and 'Sell until'
+<br>The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
 
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   
@@ -202,7 +213,6 @@ Depending on the release(s) you may have to perform the following steps for upda
 
 - **Dashboard** File (helios_dashboard.yaml): 
 Edit the Dashboard using the 'Raw Configuration Editor' and copy/paste the updated yaml file content over the existing helios content.
-<br>See the instruction in the installation for what to do with the **views:** line (when adding to the HBC Dashboard).
 
 - **Node-RED** Helios Strategy Flow File (02 strategy-helios-vx.xx.x-vy.y.y.json):
   - **Important:** First **Remove** the existing Strategy Helios vx.xx.x in Node-RED!
@@ -215,10 +225,10 @@ Edit the Dashboard using the 'Raw Configuration Editor' and copy/paste the updat
 ## Remove Helios Optimizer
 - **Backup**: Since you are going to remove items you may want to start with making a full backup of your Home Assistant configuration.
 - **Package** File (\*.yaml): Remove helios_optimizer.yaml from /packages .
-- **PyScript** Files: Remove helios*.py from /pyscript and /pysript/helios_python .
+- **PyScript** Files: Remove helios*.py from /pyscript, /pyscript/modules and remove folder /pyscript/helios_python (including all files).
 - **www (banner)** Files: Remove HeliosOptimizer*.jpeg from /www .
 - **Dashboard**: Remove the Helios Dashboard or remove the Helios Tabs from the HBC Dashboard using the 'Raw Configuration Editor'.
-- **Node-Red**: Remove the Helios Startegy Flow in Node-Red and press [Deploy].
+- **Node-Red**: Remove the Helios Strategy Flow in Node-Red and press [Deploy]. Warning: Step is **not** applicable when using **HBC+**.
 - **PyScript**: Optionally remove the PyScript integration (only when Helios was the only reason for installing PyScript).
 - **Restart** Home Assistant after the updates.
 
