@@ -110,20 +110,20 @@ Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
     <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
     <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
   - Select "new flow" and press [Import] 
-- If you get a message: "Some of the nodes you are importing already exist in your workspace"
-  - Press [View nodes..]
+  - If you get a message: "Some of the nodes you are importing already exist in your workspace"
+    - Press [View nodes..]
   
-  ```
+```
   Flows:
   V > Strategy Helios v4.15.1
   _   Home Assistant  ! _ replace
   ```
-- Do **NOT** change the selections/checks in this window!
-  <br>Leave the "Strategy Helios" **checked** and leave "Home Assistant" **unchecked**.   
-  <br>Your existing Home Assistant Server connection will be automatically used by the helios nodes!
-
-- Press [Import Selected]
-- Press [Deploy] 
+  
+  - Do **NOT** change the selections/checks in this window!
+<br>Leave the "Strategy Helios" **checked** and leave "Home Assistant" **unchecked**.   
+<br>Your existing Home Assistant Server connection will be automatically used by the helios nodes!
+  - Press [Import Selected]
+  - Press [Deploy] 
   
 ### Add Helios to the HBC House Battery Strategies** (In the HBC configuration):
 <br>**TIP:** HBC+ already has a Helios Strategy **included** in the installation so for HBC+ this step can be **skipped**!
