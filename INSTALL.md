@@ -96,7 +96,7 @@ Access via a Samba share to your Home Assistant drive works best but using the F
 - Open dashboard/helios_dashboard.yaml in your local Editor 
 - Select all content of the helios_dashboard.yaml file 
 - Copy/Paste all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
-- [Save] the Dashboard yaml
+- **[Save]** the Dashboard yaml
 
 ### Helios Strategy Node-RED Flow for HBC** 
 Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
@@ -104,14 +104,14 @@ Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
 - Select "Node-RED"in the HA Sidebar
 - If you already have a Helios Strategy Flow: First delete the existing Helios Strategy Flow
 - Import a new Node-RED flow for the Helios Strategy:
-  - In the Node-RED Menu (right top) - Select "Import"
-  - Press "Select a file to import" 
-  - Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press [Open]
+  - In the Node-RED Menu (right top) - Select **"Import"**
+  - Press **"Select a file to import" **
+  - Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press **[Open]**
     <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
     <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
-  - Select "new flow" and press [Import] 
+  - Select "new flow" and press **[Import]** 
   - If you get a message: "Some of the nodes you are importing already exist in your workspace"
-    - Press [View nodes..]
+    - Press **[View nodes..]**
   
 ```
   Flows:
@@ -122,8 +122,8 @@ Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
   - Do **NOT** change the selections/checks in this window!
 <br>Leave the "Strategy Helios" **checked** and leave "Home Assistant" **unchecked**.   
 Your existing Home Assistant Server connection will be automatically used by the helios nodes!
-  - Press [Import Selected]
-  - Press [Deploy] 
+  - Press **[Import Selected]**
+  - Press **[Deploy]**
   
 ### Add Helios to the HBC House Battery Strategies** (In the HBC configuration):
 **Warning:** HBC+ already has a Helios Strategy **included** in the installation so for HBC+ this step can be **skipped**!
@@ -145,7 +145,7 @@ input_select:
       - Charge
       - ....
 ```  
-- [Save] the file "house_battery_control.yaml"
+- **[Save]** the file "house_battery_control.yaml"
 - **WARNING:** Repeat this step after each **upgrade** of HBC where the house_battery_control.yaml file is replaced!
 
 ### Restart Home Assistant
@@ -154,10 +154,10 @@ input_select:
 - Goto the HBC or HBC+ Home Page
 - HBC: 
   - Under "Master Battery Control" - "Choose strategy" 
-    - Select "Helios" from the dropdown
+    - Select **"Helios"** from the dropdown
 - HBC+: 
   - Under "Control mode" - Select "External"
-  - Under "External control mode" - Select "Helios"
+  - Under "External control mode" - Select **"Helios"**
 - If you want to start with a test of Helios in read-only mode.
 <br>Keep your dynamic or price strategy in HBC(+).
 <br>Make sure you have a (dynamic) price configured since Helios will use the HBC(+) Price Data!
