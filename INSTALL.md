@@ -89,7 +89,7 @@ Access via a Samba share to your Home Assistant drive works best but using the F
   - URL (use helios-optimizer to allow external references to work), 
 <br>The URL **cannot** be changed afterwards (or only by creating a new dashboard) 
   - Select: Add to Home Assistant Sidebar 
-  - [Create]
+  - **[Create]**
 
 - Select the **New** Dashboard in the HA Sidebar
 - Edit the Dashboard in YAML mode
