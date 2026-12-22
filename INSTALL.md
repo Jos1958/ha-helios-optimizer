@@ -126,13 +126,25 @@ Your existing Home Assistant Server connection will be automatically used by the
   - Press [Deploy] 
   
 ### Add Helios to the HBC House Battery Strategies** (In the HBC configuration):
-<br>**TIP:** HBC+ already has a Helios Strategy **included** in the installation so for HBC+ this step can be **skipped**!
+**Warning:** HBC+ already has a Helios Strategy **included** in the installation so for HBC+ this step can be **skipped**!
 - Use the File Editor in Home Assistant
 - Open the folder: **[packages]**
 - Open the file: **house_battery_control.yaml**
 - Search for "house_battery_strategy:"
-- Add an **extra option** to the existing options of the **input_select.house_battery_strategy** entity:
-  - **Helios** # Requires a dynamic tariff contract, the Cheapest Hours HACS add-on and the Helios Optimizer Installation
+- Add an extra **Helios** option to the existing options of the **input_select.house_battery_strategy** entity:
+```text
+input_select:
+  .
+  .
+  house_battery_strategy:
+    name: House Battery Strategy
+    options:
+      - ....
+      - Dynamic
+      - Helios   # Requires a dynamic tariff contract, the Cheapest Hours HACS add-on and the Helios Optimizer Installation
+      - Charge
+      - ....
+```  
 - [Save] the file "house_battery_control.yaml"
 - **WARNING:** Repeat this step after each **upgrade** of HBC where the house_battery_control.yaml file is replaced!
 
