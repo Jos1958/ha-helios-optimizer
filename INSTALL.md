@@ -121,7 +121,7 @@ Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
   
   - Do **NOT** change the selections/checks in this window!
 <br>Leave the "Strategy Helios" **checked** and leave "Home Assistant" **unchecked**.   
-<br>Your existing Home Assistant Server connection will be automatically used by the helios nodes!
+Your existing Home Assistant Server connection will be automatically used by the helios nodes!
   - Press [Import Selected]
   - Press [Deploy] 
   
