@@ -5,7 +5,7 @@
 ## Install Helios Optimizer
 **Tip:** It is recommended to install Helios using a laptop or desktop 
 so you can easily create folders, copy files, and edit the HBC configuration file. 
-<br>A Samba share to your Home Assistant drive works best but using the File Editor is also an option.
+Access via a Samba share to your Home Assistant drive works best but using the File Editor is also an option.
 
 ### Prerequisites for Helios Optimizer (Before the Helios Installation):
 - **Markplace** available (previously called **HACS**) on your Home Assistant System
@@ -17,18 +17,18 @@ so you can easily create folders, copy files, and edit the HBC configuration fil
 - **File Editor** (or **Samba**) via Apps: to create folders and upload files
 - **PyScript** by @craigbarratt [installation via HACS](https://github.com/custom-components/pyscript) with **Imports** and **hass** access enabled:
   <br>**VERY IMPORTANT:** The Helios Optimizer PyScript Application **CANNOT** run without these options enabled!
-- Integrations: Pyscript Python scripting - pyscript - [Configurate]
-  - **V** Allow All Imports? (**Mandatory**)
-  - **V** Access hass as a global variable? (**Mandatory**)
-  - _ Use legacy decorators? (Not required)
+  - Integrations: Pyscript Python scripting - pyscript - [Configurate]
+    - **V** Allow All Imports? (**Mandatory**)
+    - **V** Access hass as a global variable? (**Mandatory**)
+    - _ Use legacy decorators? (Not required)
 - For the Helios **Dashboard** (UI-components):
-- **ApexCharts Card** by @RomRider [via HACS](https://github.com/RomRider/apexcharts-card)
-- **card-mod** by @thomasloven [via HACS](https://github.com/thomasloven/lovelace-card-mod)
-- **button-card** by @RomRider [via HACS](https://github.com/custom-cards/button-card)
-- Markdown Card (built-in)
-- Picture (built-in) for /local/HeliosOptimizerBanner.jpeg in www-folder
+  - **ApexCharts Card** by @RomRider [via HACS](https://github.com/RomRider/apexcharts-card)
+  - **card-mod** by @thomasloven [via HACS](https://github.com/thomasloven/lovelace-card-mod)
+  - **button-card** by @RomRider [via HACS](https://github.com/custom-cards/button-card)
+  - Markdown Card (built-in)
+  - Picture (built-in) for /local/HeliosOptimizerBanner.jpeg in www-folder
 
-- **Download and Copy the Helios Optimizer files** (from GitHub):
+### Download and Copy the Helios Optimizer files (from GitHub):
 - Download the lastest version on [GitHub](https://github.com/Jos1958/ha-helios-optimizer/releases)
 - Unpack the ha-helios-optimizer-x.x.x.zip file 
 - Use the File Editor or Samba to create folders and copy files:
