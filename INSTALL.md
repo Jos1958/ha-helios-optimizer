@@ -213,14 +213,13 @@ and in the **Price Marks Visualization** Table (HBC-Tab: **Timed/Dynamic** in In
 - Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
 - **Please Note:** Helios **cannot** run without (recent) price data in HBC or HBC+!
 - HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
-- On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (Only for Control Mode is **Manual** under 'Charge and Sell Strategies') 
-select the overall **'state of charge'** for 'Charge until' and 'Sell until'
+- On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (For Control Mode is **Manual**) 
+select for **Charge until** and **Sell until** the option **state of charge**.
 <br>The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
-- On the HBC **'Advanced Settings'** Tab (under 'Marstek Mx') or the HBC+ **Batteries** Tab (under 'Settings'):
-<br>Specify for each Marstek Mx a HBC **Cutoff capacity** for discharging and charging 
-or a HBC+ **Stop discharging at** and **Stop charging at** value so that the total SoC values are
+- On the HBC **'Advanced Settings'** Tab (under 'Marstek Mx') or the HBC+ **Batteries** Tab (under 'Marstek Mx - Settings'):
+<br>Specify for each 'Marstek Mx' for HBC a **Cutoff capacity** for discharging and charging 
+or for HBC+ a **Stop discharging at** and **Stop charging at** in such a way that the total SoC values are
 in inline with the overall **Battery SoC Min** and **Battery SoC Max** parameters of Helios.
-
 
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   
