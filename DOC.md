@@ -76,6 +76,15 @@ Battery SoC and Capacity (Maximum Energy) will be automatically taken from HBC s
 The optimization is based on a **Mathematical Model** and uses **Linear Programming** to determine the **Optimal Energy Plan**. 
 The Model uses **SciPy**, a Python Scientific Computing Library, to solve the linear programming calculations.
 
+The Helios Optimizer Dashboard has the following tabs:
+- Helios Controls (Home Page with the Start button and a Results Summary)
+- Helios Detailed Results (Graphs with Prices, Strategy and Power levels)
+- Helios Plan Table (Optimal Energy Plan Table with a row per optimization step)
+- Helios Parameters (Configuration of the Optimization Model with the Input Parameters and Derived Parameters)
+- Helios History (History of some of the important Helios and HBC entities)
+Some of the tabs will have more content when the "Insights Mode" is enabled.
+<br>Warning: Earlier versions (<= v0.9.8) of Helios had only 2 tabs and the documentation has not yet been fully adapted.
+
 ## Overview
 ![Helios Optimizer Overview Picture](images/HeliosOverview.jpeg)
 
@@ -352,18 +361,21 @@ Instead the values calculated using Helios templates based on the Marstek entiti
 ### Results Summary
 - **Result:** Successful or Not (True or False), Total Cost, Grid Cost (Total Cost without Battery Cost)
 - **Calculation:** Calculation Result (e.g.: Optimized, Infeasible, Exception, Balance Error, ...), Solver Iterations
+- **Battery:** Battery Capacity, Start and End State of Charge (SOC), all in kWh 
 - **Helios Strategy:** Helios Optimizer determines, based upon the calculated power variables in the Optimization Model, 
 which Battery Strategy is required. See [Helios Optimizer Strategy Selection](docs/STRATEGY_DOC.md) for details.
-- **HBC Sub Strategy:** The Helios (Battery) Strategy is mapped to the applicable HBC Sub-strategy.
+- **Helios Sub-Strategy for HBC:** The Helios (Battery) Strategy is mapped to the applicable HBC Sub-strategy. 
 The Node-Red Strategy Helios Flow will pickup the Sub-strategy advised by Helios and apply it to the HBC Sub-strategy (the active strategy).
-This field shows the currently active HBC Sub-strategy.
+- **HBC Strategy:** This is the strategy currently selected in HBC. 
+HBC will follow the Helios Sub-strategy **only** when in HBC the strategy "Helios" is selected.
+- **HBC Sub Strategy:** 
+This field shows the currently active Sub-strategy in HBC (derived from the Helios Optimizer or from a different approach when another HBC Strategy is selected).
 - **Last Optimization Run:** Date and Time of the Last Run, Excecution Time, Lineair Programming Time (SciPy LP) 
+- **Versions:** Helios, Python and SciPy Software Levels (e.g. 1.0.0 - 3.14.6 - 1.18.1) 
 - **Optimization Period Start:** Start Step, Date and Time for the Optimization Start 
 - **Optimization Period Active Step:** Active Step (for Current Time), Date and Time for the Current/Active Step
 - **Optimization Period End:** End Step, Date and Time for the Optimization End
-- **Battery:** Battery Capacity, Start and End State of Charge (SOC), all in kWh 
 - **Solver Status:** Solver (SciPy LP) Message or other Error Message
-- **Versions:** Helios, Python and SciPy Software Levels (e.g. 1.0.0 - 3.14.6 - 1.18.1) 
 - **Strategy Explained for current step:** 
 Helios Optimizer has derived the selected Helios Strategy (and related HBC Sub-strategy) from the optimizer calculation.
 The **Strategy Explanation** explains why the strategy for the current step has been selected.

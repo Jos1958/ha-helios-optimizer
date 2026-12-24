@@ -95,17 +95,18 @@ Access via a Samba share to your Home Assistant drive works best but using the F
 - **Edit** the Dashboard in YAML mode
 - Open dashboard/helios_dashboard.yaml in your local **Editor**
 - Select all content of the helios_dashboard.yaml file 
-- **Copy/Paste** all of the content to the Yaml editor (**replace all existing** lines of the new dashboard including the first line with **views:**)
+- **Copy/Paste** all of the content to the Yaml editor 
+<br>(**replace all existing** lines of the new dashboard including the first line with **views:**)
 - **[Save]** the Dashboard yaml
 
 ### Helios Strategy Node-RED Flow for HBC** 
 Add the Helios Strategy Flow to the existing HBC Strategies in Node-RED.
 <br>**Warning:** HBC+ already has a Helios Strategy Flow **included** in the installation so for **HBC+** this step must be **skipped**!
 - Select "Node-RED"in the HA Sidebar
-- If you already have a Helios Strategy Flow: First **delete** the existing Helios Strategy Flow
+- If you **previously** imported a Helios Strategy Flow: First **delete** the existing Helios Strategy Flow
 - Import a new Node-RED flow for the Helios Strategy:
-  - In the Node-RED Menu (right top) - Select **"Import"**
-  - Press **"Select a file to import" **
+  - In the Node-RED Menu (right top) - Select **Import**
+  - Press **Select a file to import**
   - Goto the Helios download folder "node-red" and select "02 strategy-helios-vx.xx.x-vy.y.y.json" and press **[Open]**
     <br>**vx.xx.x** is the version of the HBC release and **vy.y.y** is the version of the Helios release
     <br>Warning: The version number of the flow will NOT be adapted to the current helios release when nothing has changed!
@@ -200,15 +201,21 @@ input_select:
 
 ### Important Remarks:
 - Only when you have a working **Dynamic** or **Price** Strategy in **HBC(+)** the HBC Price Data will be generated.
-- You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC or on the **Home** Tab of HBC+.
-- The selected data source must be available on your Home Assistant System (e.g. via Marketplace or via a custom integration) 
+- You need to select a **Tarif data source** on the **Timed/Dynamic** Tab of HBC or on the **Home-Configure** Tab of HBC+.
+- The selected data source must be available on your Home Assistant System (e.g. via Marketplace or via a Custom Integration) 
 - Price data must be displayed in the **Price** Graph (HBC-Tab: Timed/Dynamic, HBC+-Tab: Home) 
-and in the **Price Marks Visualization** Table (HBC-Tab: Timed/Dynamic in Insight Mode, HBC+-Tab: Home-Prices).
+and in the **Price Marks Visualization** Table (HBC-Tab: **Timed/Dynamic** in Insight Mode, HBC+-Tab: **Home-Prices**).
 - Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
 - **Please Note:** Helios **cannot** run without (recent) price data in HBC!
 - HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
-- On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (under 'Charge and Sell Strategies') select **'state of charge'** for 'Charge until' and 'Sell until'
-- The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
+- On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (Only for Control Mode is **Manual** under 'Charge and Sell Strategies') 
+select the overall **'state of charge'** for 'Charge until' and 'Sell until'
+<br>The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
+- On the HBC **'Advanced Settings'** Tab (under 'Marstek Mx') or the HBC+ **Batteries** Tab (under 'Settings'):
+<br>Specify for each Marstek Mx a HBC **Cutoff capacity** for discharging and charging 
+or a HBC+ **Stop discharging at** and **Stop charging at** value so that the total SoC values are
+in inline with the overall **Battery SoC Min** and **Battery SoC Max** parameters of Helios.
+
 
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   

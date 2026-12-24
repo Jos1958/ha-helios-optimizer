@@ -3,13 +3,25 @@
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
 ## 0.9.8 (2026-12-??) 
+**New Functionality
+- Improved the strategy explanation text, split some strategies and added some special strategies (e.g. Infeasible, Error, Disabled)
+- Conversion Table for the Helios Strategy to the Helios Sub-strategy for HBC (including fallback to self-consumption for errors)
+- Use a Home Assistant Set Value Service to initialize the Helios Input Parameters (to prevent reset of parameters in a Home Assistant restart)
+- Improved the Graph Tooltip (includes the Step, Prices, Strategies, Power, SoC Start/End and Strategy explanation)
+- Split the 2 tabs of the dashboard into 5 tabs: Controls, Graphs, Tabel, Parameters and (an experimental) History
+- Running Icon on each Tab that shows whether Helios is running and starts the Helios Optimizer Task when pressed
+- Disable Net Metering in the initialization for this release (since it is no longer applicable in 2027)
+- Adapted Dutch Energy Tax for 2027 (incl VAT 0,1065, excl VAT: 0.08802 euro), 2026: (incl VAT 0.1108, excl VAT: 0.09161 euro)
+- Additional (export and market) prices in the HBC-Plus interface (can be disabled via HBC-Legacy)
+- Helios Power for Charging and Discharging made available to HBC-Plus 
+- Improved the Installation Manual (included HBC-plus info and simplified the procedure)
+- Helios Strategy Flow no longer needed for HBC-Plus (still required for HBC)
 **Fixes:**
 - Removed the 'update_interval: 5' from both graphs since it does not seem to be necessary anymore with ApexCharts v2.5.1
 - Removed the strategy serie from the 'Prices and Strategy' Graph since it is only used in the tooltip which retrieves its own data using hass
 - Improved the area fill in the 'Optimal Energy Plan' Graph by increasing the opacity and replacing type=line by area for some series
-- Improved the strategy explanation text
-**New Functionality
-- Replacing the usage of state in pyscript by a HeliosHass Class which is instantiated with a hass reference (in helios_python/helios_hass2.py)
+- Handle invalid source price data with import equals export price and null for market price
+- Preparation for replacing state in pyscript by a HeliosHass Class with a hass reference (future: helios_python/helios_hass2.py)
 
 ## 0.9.7b (2026-12-11) - Helios Optimizer Quickfix for ApexCharts-card 2.5.x
 - Prices and Strategy Graph not loading after upgrade to ApexCharts-card 2.5.x (adapted fillColor logic) 
