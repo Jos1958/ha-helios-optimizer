@@ -9,7 +9,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Controls Dashboard v0.9.8 for {{ user }} 
+          ### Helios Controls Dashboard v1.0.0 for {{ user }} 
            
         visibility:
           - condition: state
@@ -20,19 +20,46 @@ views:
       badges_wrap: scroll
     badges:
       - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: input_boolean.helios_optimizer_running
+        tap_action:
+          action: call-service
+          service: pyscript.helios_optimizer_hbc_task
+      - type: entity
         show_name: true
         show_state: false
         show_icon: true
         entity: input_boolean.helios_optimizer_debug_mode
         tap_action:
           action: toggle
-        name: Helios Insights Mode
+        name: Insights Mode
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-controls
+        icon: mdi:shield-sun-outline
+        text: Home
+        color: green
       - type: shortcut
         tap_action:
           action: navigate
           navigation_path: helios-results
         icon: mdi:shield-star-outline
-        text: Detailed Results
+        text: Graphs
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-table
+        icon: mdi:file-table-outline
+        text: Table
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: /helios-optimizer/helios-parameters
+        icon: mdi:cog-outline
+        text: Parameters
     sections:
       - type: grid
         column_span: 3
@@ -50,9 +77,8 @@ views:
               columns: full
             alt_text: Helios Optimizer
             double_tap_action:
-              action: perform-action
-              perform_action: pyscript.helios_optimizer_automation
-              target: {}
+              action: call-service
+              service: pyscript.helios_optimizer_hbc_task
       - type: grid
         background:
           color: yellow
@@ -100,9 +126,34 @@ views:
                   --tile-color: {% if state_attr('input_number.helios_optimizer_energy_plan', 'success') == true %} green {% else %} red {% endif %} !important;
                 }
           - type: tile
+            grid_options:
+              columns: 12
+              rows: auto
+            entity: input_number.helios_optimizer_energy_plan
+            name: Battery Cap, Start & End (kWh)
+            icon: mdi:battery-60
+            show_entity_picture: false
+            hide_state: false
+            state_content:
+              - capacity_kwh
+              - soc_start_kwh
+              - soc_end_kwh
+            vertical: false
+            features_position: bottom
+          - type: tile
             entity: input_select.helios_optimizer_battery_strategy
             name: Helios Strategy
+            vertical: false
+            features_position: bottom
+          - type: tile
+            entity: input_select.helios_optimizer_hbc_sub_strategy
+            name: Helios Sub Strategy
             icon: mdi:strategy
+            vertical: false
+            features_position: bottom
+          - type: tile
+            entity: input_select.house_battery_strategy
+            name: HBC Strategy
             vertical: false
             features_position: bottom
           - type: tile
@@ -130,14 +181,14 @@ views:
               columns: 12
               rows: auto
             entity: input_number.helios_optimizer_energy_plan
-            name: Battery Cap, Start & End (kWh)
-            icon: mdi:battery-60
+            name: Helios, Python & SciPy Version
+            icon: mdi:numeric
             show_entity_picture: false
             hide_state: false
             state_content:
-              - capacity_kwh
-              - soc_start_kwh
-              - soc_end_kwh
+              - version
+              - python
+              - scipy
             vertical: false
             features_position: bottom
           - type: tile
@@ -197,21 +248,6 @@ views:
             show_entity_picture: true
             hide_state: false
             state_content: solver_message
-            vertical: false
-            features_position: bottom
-          - type: tile
-            grid_options:
-              columns: 12
-              rows: auto
-            entity: input_number.helios_optimizer_energy_plan
-            name: Helios, Python & SciPy Version
-            icon: mdi:numeric
-            show_entity_picture: false
-            hide_state: false
-            state_content:
-              - version
-              - python
-              - scipy
             vertical: false
             features_position: bottom
           - type: markdown
@@ -306,135 +342,11 @@ views:
         background:
           color: yellow
           opacity: 16
-        cards:
-          - type: heading
-            icon: mdi:weather-sunny
-            heading: Optimization Parameters
-            heading_style: subtitle
-            grid_options:
-              columns: 12
-              rows: auto
-            tap_action:
-              action: url
-              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#optimization-parameters
-          - type: markdown
-            content: >-
-              <font color="grey"><i>The
-              <b>[settings](https://jos1958.github.io/ha-helios-optimizer/DOC#optimization-parameters)</b>
-              below tune the Helios Optimizer.</i></font>
-          - type: entities
-            entities:
-              - entity: input_select.helios_optimizer_step_size
-                name: Step Size (Minutes)
-              - entity: input_number.helios_optimizer_max_grid_import
-                name: Max Grid Import
-              - entity: input_number.helios_optimizer_max_grid_export
-                name: Max Grid Export
-              - entity: input_number.helios_optimizer_house_daily_usage
-                name: House Daily Usage (Avg)
-              - entity: input_select.helios_optimizer_solar_mode
-                name: Solar Mode
-              - entity: input_select.helios_optimizer_solar_source
-                name: Solar Forecast Source
-      - type: grid
-        column_span: 1
-        background:
-          color: yellow
-          opacity: 16
-        cards:
-          - type: heading
-            icon: mdi:battery-charging-80
-            heading: Battery Parameters
-            heading_style: subtitle
-            grid_options:
-              columns: 12
-              rows: auto
-            tap_action:
-              action: url
-              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#battery-parameters
-          - type: markdown
-            content: >-
-              <font color="grey"><i>The
-              <b>[settings](https://jos1958.github.io/ha-helios-optimizer/DOC#battery-parameters)</b>
-              below tune how the Helios Optimizer uses the battery. 
-
-              </i></font>
-          - type: entities
-            entities:
-              - entity: input_boolean.helios_optimizer_battery_enabled
-                name: Battery Enabled
-              - entity: input_number.helios_optimizer_soc_target_pct
-                name: Battery SOC Target
-              - entity: input_number.helios_optimizer_soc_min_pct
-                name: Battery SOC Min
-              - entity: input_number.helios_optimizer_soc_max_pct
-                name: Battery SOC Max
-              - entity: input_number.helios_optimizer_charge_limit
-                name: Battery Charge Limit
-              - entity: input_number.helios_optimizer_discharge_limit
-                name: Battery Discharge Limit
-              - entity: input_number.helios_optimizer_charge_efficiency
-                name: Battery Charge Efficiency
-              - entity: input_number.helios_optimizer_discharge_efficiency
-                name: Battery Discharge Efficiency
-      - type: grid
-        column_span: 1
-        background:
-          color: yellow
-          opacity: 16
         visibility:
           - condition: state
             entity_id: input_boolean.helios_optimizer_debug_mode
             state:
               - 'on'
-        cards:
-          - type: heading
-            icon: mdi:weather-sunny
-            heading: Advanced Parameters
-            heading_style: subtitle
-            grid_options:
-              columns: 12
-              rows: auto
-            tap_action:
-              action: url
-              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters
-          - type: markdown
-            content: >-
-              <font color="grey"><i>The Model works <b>best</b> if you select a
-              horizon of **2 days** (e.g. *48 x 60 min* or *192 x 15 min*). A
-              *shorter horizon* may give unexpected behaviour!</b>. Zero (0)
-              **DISABLES** the Model.</i></font>
-          - type: entities
-            entities:
-              - entity: input_select.helios_optimizer_horizon
-                name: Horizon in Days
-          - type: markdown
-            content: >-
-              <font color="grey"><i> The **[advanced
-              settings](https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters)**
-              of the Helios Optimizer are only needed in **specific** situations
-              (see the
-              **[documentation](https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters)
-              for details)**.</i></font>
-          - type: entities
-            entities:
-              - entity: input_number.helios_optimizer_start_step
-                name: Start Step (0 is Auto)
-              - entity: input_text.helios_optimizer_house_daily_distr
-                name: House Daily Usage Distribution (24 Hours)
-              - entity: input_select.helios_optimizer_price_type
-                name: Price Type used in HBC
-              - entity: input_select.helios_optimizer_source_provider
-                name: Price Data Provider
-              - entity: input_select.helios_optimizer_target_provider
-                name: Energy Provider (Contract)
-              - entity: input_boolean.helios_optimizer_net_metering_enabled
-                name: Net Metering (Saldering 2026)
-      - type: grid
-        column_span: 1
-        background:
-          color: yellow
-          opacity: 16
         cards:
           - type: heading
             icon: mdi:battery-charging-high
@@ -507,147 +419,6 @@ views:
               *No Current Strategy and Power available.*
 
               {%- endif -%}
-      - type: grid
-        column_span: 1
-        background:
-          color: yellow
-          opacity: 16
-        cards:
-          - type: heading
-            icon: mdi:battery-charging-80
-            heading: Derived Parameters
-            heading_style: subtitle
-            grid_options:
-              columns: 12
-              rows: auto
-            tap_action:
-              action: url
-              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#derived-parameters
-          - type: markdown
-            content: >-
-              <font color="grey"><i>The read-only <b>settings</b> below are
-              derived from (using templates) or generated for <b>HBC</b> and are
-              only displayed for validation purposes. 
-
-              </i></font>
-          - type: entities
-            entities:
-              - entity: input_text.helios_optimizer_version
-                name: Helios Version
-                card_mod:
-                  style: |
-                    :host{pointer-events: all; opacity: 0.6} 
-              - entity: input_number.helios_optimizer_steps
-                name: Optimization Steps
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: sensor.helios_template_hbc_maximum_energy
-                name: Maximum Energy (All Batteries)
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: sensor.helios_template_hbc_remaining_energy
-                name: Remaining Energy (All)
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: sensor.helios_template_hbc_total_soc
-                name: Total SOC (All)
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_select.helios_optimizer_hbc_sub_strategy
-                name: HBC Sub Strategy by Helios
-                card_mod:
-                  style: |
-                    :host{pointer-events: all; opacity: 0.6} 
-              - entity: input_number.helios_optimizer_hbc_net_power
-                name: HBC Net Power for Battery by Helios
-                card_mod:
-                  style: |
-                    :host{pointer-events: all; opacity: 0.6} 
-        visibility:
-          - condition: state
-            entity_id: input_boolean.helios_optimizer_debug_mode
-            state:
-              - 'on'
-      - type: grid
-        column_span: 1
-        background:
-          color: yellow
-          opacity: 16
-        cards:
-          - type: heading
-            icon: mdi:battery-charging-80
-            heading: HBC Settings
-            heading_style: subtitle
-            grid_options:
-              columns: 12
-              rows: auto
-            tap_action:
-              action: url
-              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#hbc-settings
-          - type: markdown
-            content: >-
-              <font color="grey"><i>These settings are determined by or
-              configured in <b>HBC</b>.</i></font>
-          - type: entities
-            entities:
-              - entity: input_number.house_battery_count
-                name: Battery Count
-                card_mod:
-                  style: |
-                    :host {
-                      pointer-events: none; /* Blokkeert alle muisklikken */
-                      opacity: 0.6;         /* Maakt het veld grijs/read-only */
-                    }
-              - entity: input_number.house_battery_total_max_available_energy
-                name: Maximum Energy
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_number.house_battery_total_available_energy
-                name: Available Energy
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_number.house_battery_total_battery_power
-                name: Battery Power
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: sensor.helios_template_hbc_max_charge_power
-                name: Max Charge Power (All)
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: sensor.helios_template_hbc_max_discharge_power
-                name: Max Discharge Power (All)
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_number.house_battery_strategy_sell_target_soc
-                name: HBC Sell Target SOC %
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_number.house_battery_strategy_charge_target_soc
-                name: HBC Charge Target SOC %
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-              - entity: input_select.house_battery_strategy_dynamic_data_source
-                name: HBC Tariff Data Source
-                card_mod:
-                  style: |
-                    :host{pointer-events: none; opacity: 0.6} 
-        visibility:
-          - condition: state
-            entity_id: input_boolean.helios_optimizer_debug_mode
-            state:
-              - 'on'
-    cards: []
   - type: sections
     path: helios-results
     max_columns: 3
@@ -658,7 +429,7 @@ views:
       card:
         type: markdown
         content: |
-          ### Helios Detailed Results Dashboard v0.9.8 for {{ user }}
+          ### Helios Detailed Results Dashboard v1.0.0 for {{ user }}
         visibility:
           - condition: state
             entity_id: input_boolean.helios_optimizer_debug_mode
@@ -668,19 +439,46 @@ views:
       badges_wrap: scroll
     badges:
       - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: input_boolean.helios_optimizer_running
+        tap_action:
+          action: call-service
+          service: pyscript.helios_optimizer_hbc_task
+      - type: entity
         show_name: true
         show_state: false
         show_icon: true
         entity: input_boolean.helios_optimizer_debug_mode
         tap_action:
           action: toggle
-        name: Helios Insights Mode
+        name: Insights Mode
       - type: shortcut
         tap_action:
           action: navigate
           navigation_path: helios-controls
         icon: mdi:shield-sun-outline
-        text: Helios Controls
+        text: Home
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-results
+        icon: mdi:shield-star-outline
+        text: Graphs
+        color: green
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-table
+        icon: mdi:file-table-outline
+        text: Table
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: /helios-optimizer/helios-parameters
+        icon: mdi:cog-outline
+        text: Parameters
     sections:
       - type: grid
         column_span: 3
@@ -698,9 +496,8 @@ views:
               columns: full
             alt_text: Helios Optimizer
             double_tap_action:
-              action: perform-action
-              perform_action: pyscript.helios_optimizer_automation
-              target: {}
+              action: call-service
+              service: pyscript.helios_optimizer_hbc_task
       - type: grid
         column_span: 3
         cards:
@@ -719,7 +516,7 @@ views:
             header:
               show: true
               show_states: false
-              title: Helios Prices and Strategy Graph
+              title: Helios Prices and Strategy Graph (48h)
             span:
               start: day
             graph_span: 48h
@@ -742,16 +539,18 @@ views:
                 horizontalAlign: center
               xaxis:
                 type: datetime
+                title:
+                  text: Time (48h)
                 labels:
                   datetimeUTC: false
                   format: HH:mm
-                  rotate: -35
-                  offsetY: -3
+                  rotate: -30
+                  offsetY: -6
                   rotateAlways: true
               yaxis:
                 decimalsInFloat: 1
                 title:
-                  text: cent / kWh
+                  text: Price (cent/kWh)
               noData:
                 text: No Energy Plan Data Available
                 align: center
@@ -762,6 +561,36 @@ views:
               tooltip:
                 custom: |
                   EVAL:function({series, seriesIndex, dataPointIndex, w}) {
+                    const helios_strategy = { // for Helios Strategy to High Level Strategy
+                      // Step in the past:
+                      'Skipped':      'Skipped', 
+                      // Discharging:
+                      'Sell':         'Sell', 
+                      'Discharge':    'Discharge', 
+                      'NOM-A':        'NOM (NOM-A)',
+                      // Charging:
+                      'Buy':          'Buy', 
+                      'Charge':       'Charge',
+                      'Charge Limit': 'Limit (Charge Limit)', 
+                      'Charge Solar': 'Solar (Charge Solar)', 
+                      'NOM-B':        'NOM (NOM-B)',
+                      // No Battery Activity (Grid Active):
+                      'NOM-CS':       'NOM-C (NOM-CS)',
+                      'NOM-CN':       'NOM-C (NOM-CN)', 
+                      'NOM-D':        'NOM-D',
+                      'Standby':      'Standby',
+                      // No Battery and Grid Activity:
+                      'NOM-CZ':       'NOM-C (NOM-CZ)',
+                      'NOM-DZ':       'NOM-D (NOM-DZ)',
+                      'NOM-Z':        'NOM (NOM-Z)',
+                      // Other:
+                      'Disabled':     'Disabled', 
+                      'Stop':         'Stop', 
+                      'Error':        'Error', 
+                      'Infeasible':   'Infeasible', 
+                      'Other':        'Unknown' 
+                    };  
+
                     const hass = document.querySelector('home-assistant').hass;
                     const plan = hass.states['input_number.helios_optimizer_energy_plan']?.attributes?.plan;
                     const explained_table = hass.states['input_number.helios_optimizer_energy_plan']?.attributes?.strategy_explained_table;
@@ -779,18 +608,27 @@ views:
                     const startText = startTime.toLocaleString('en-GB', timeOptions)
                     const endText   = endTime  .toLocaleString('en-GB', timeOptions)
 
-                    const imp = plan.import_prices?.[i];
-                    const exp = plan.export_prices?.[i];
-                    const market = plan.market_prices?.[i];
-                    const helios = plan.strategy?.[i] ?? '-';
+                    const imp = plan.import_prices?.[i] ?? 0;
+                    const exp = plan.export_prices?.[i] ?? 0;
+                    const market = plan.market_prices?.[i] ?? 0;
+                    const helios_strat = plan.strategy?.[i] ?? '-';
                     const hbc_sub_strat = plan.hbc_sub_strat?.[i] ?? '-';
-                    const explanation = explained_table[helios] ?? `Unexplained Helios Strategy: ${helios}`;
+                    const helios_high_level_strat = helios_strategy[helios_strat] || helios_strategy['Other'] 
+                    const explanation  = explained_table[helios_strat] ?? `Unexplained Helios Strategy: ${helios_strat}`;
 
                     const battery_disch_power  = plan.battery_discharge_kw?.[i] ?? '0';
                     const battery_charge_power = plan.battery_charge_kw?.[i] ?? '0';
                     const battery_net_power = battery_charge_power - battery_disch_power
                     const soc_pct_start = plan.prev_soc_pct?.[i] ?? '-';
                     const soc_pct_end   = plan.soc_pct?.[i] ?? '-';
+
+                    // Safe to fixed:
+                    const toFixedSafe = (v, digits = 1) => {
+                      const n = Number(v);
+                      return v === null || v === undefined || v === '' || Number.isNaN(n)
+                        ? '-'
+                        : n.toFixed(digits);
+                    };
 
                     // console.log(startTime, typeof startTime, stepSize, typeof stepSize);
                     // Function for formatting the prices in ct/kWh:
@@ -805,11 +643,11 @@ views:
                         Export: <b>${fmt(exp)}</b><br>
                         Market: <b>${fmt(market)}</b>
                         <hr style="margin:5px 0;">
-                        Helios Strategy: <b>${helios}</b><br>
+                        Helios Strategy: <b>${helios_high_level_strat}</b><br>
                         HBC Sub Strategy: <b>${hbc_sub_strat}</b><br>
                         Battery Net Power: <b>${battery_net_power.toFixed(1)}</b><br>
-                        Battery SoC from: <b>${soc_pct_start.toFixed(0)}%</b>
-                          to: <b>${soc_pct_end.toFixed(0)}%</b>
+                        Battery SoC from: <b>${toFixedSafe(soc_pct_start, 0)}%</b>
+                          to: <b>${toFixedSafe(soc_pct_end, 0)}%</b>
                         <hr style="margin:5px 0;">
                         <b>Strategy Explained:</b></br>
                         <div style="padding: 0px; white-space: normal; overflow-wrap: anywhere; max-width: 300px;">
@@ -832,14 +670,14 @@ views:
                     // Step in the past:
                     'Skipped':      '#e0e0e0', // Light Grey
                     // Discharging:
-                    'Sell':         '#ff9800', // Orange
-                    'Discharge':    '#9c27b0', // Purple
+                    'Sell':         '#ff9800', // Orange      (Sell)
+                    'Discharge':    '#9c27b0', // Purple      (Discharge)
                     'NOM-A':        '#00bcd4', // Light Blue  (NOM)
                     // Charging:
-                    'Buy':          '#4caf50', // Dark Green
-                    'Charge':       '#8bc34a', // Light Green
-                    'Charge Limit': '#cddc39', // Yellow
-                    'Charge Solar': '#cddc39', // Yellow
+                    'Buy':          '#4caf50', // Dark Green  (Buy)
+                    'Charge':       '#8bc34a', // Light Green (Charge) 
+                    'Charge Limit': '#cdaa39', // Old Gold    (Charge Limit)
+                    'Charge Solar': '#cddc39', // Yellow      (Charge Solar)
                     'NOM-B':        '#00bcd4', // Light Blue  (NOM)
                     // No Battery Activity (Grid Active):
                     'NOM-CS':       '#009688', // Blue-Green  (NOM-C)
@@ -849,19 +687,21 @@ views:
                     // No Battery and Grid Activity:
                     'NOM-CZ':       '#009688', // Blue-Green  (NOM-C)
                     'NOM-DZ':       '#3f51b5', // Blue-Purple (NOM-D)
-                    'NOM-BZ':       '#00bcd4', // Light Blue  (NOM)
-                    'Other':        '#FF0000'  // Red (Invalid Helios Strategy including 'Stop' and 'Unknown')
+                    'NOM-Z':        '#00bcd4', // Light Blue  (NOM)
+                    // Other:
+                    'Disabled':     '#000000', // Black (Battery Disabled in Helios) (Disabled)
+                    'Other':        '#ff0000'  // Red   (Invalid Helios Strategy) (including Stop, Infeasible, Error and Unknown)
                   }; 
 
                   const hbc_cols = { // for HBC Sub-strategies
-                    'Skipped':              '#E0E0E0', // Light Grey
-                    'Sell':                 '#FF9800', // Orange
-                    'Charge':               '#4CAF50', // Green
-                    'Charge PV':            '#CDDC39', // Yellow
-                    'Self-consumption':     '#00BCD4', // Light Blue
+                    'Skipped':              '#e0e0e0', // Light Grey
+                    'Sell':                 '#ff9800', // Orange
+                    'Charge':               '#4caf50', // Green
+                    'Charge PV':            '#cddc39', // Yellow
+                    'Self-consumption':     '#00bcd4', // Light Blue
                     'Zero import':          '#3f51b5', // Blue-Purple
-                    'Standby / peak shave': '#9E9E9E', // Dark Grey
-                    'Other':                '#FF0000'  // Red (Invalid HBC Sub-strat including 'Stop' and 'Unknown')
+                    'Standby / peak shave': '#9e9e9e', // Dark Grey
+                    'Other':                '#ff0000'  // Red (Invalid HBC Sub-strat including 'Stop' and 'Unknown')
                   }; 
 
                   const plan = entity?.attributes?.plan ?? null;    
@@ -871,6 +711,8 @@ views:
                   const half_step_msec = step_size * 60 * 500; // 1/2 step in
                   msec
 
+                  const debug_mode =
+                  hass.states['input_boolean.helios_optimizer_debug_mode']?.state;
 
                   if (!plan || !plan.timestamp)  return [];
 
@@ -889,11 +731,16 @@ views:
                     const hbc_strat = hbc_strat_array[i] ?? "Other";
                     const import_price = 100 * (imp_array[i] ?? 0);
                     const ts = new Date(time).getTime() + half_step_msec
+                    const fill_color_helios = helios_colours[strat] || helios_colours['Other'] 
+                    const fill_color_hbc    = hbc_cols[hbc_strat]   || hbc_cols['Other']
+                  //const fill_color = '#008FFB'
+                    const fill_color = (debug_mode === 'on') ? fill_color_helios : fill_color_hbc
                     const point = { // using {x: ts, y: value, fillColor: color}
                         x: ts, y: import_price,
+                        fillColor: fill_color
                     //  fillColor: '#008FFB' // Fixed Colour
                     //  fillColor: helios_colours[strat] || helios_colours['Other'] // Use Helios Strategy to pick the colouor
-                        fillColor: hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
+                    //  fillColor: hbc_cols[hbc_strat] || hbc_cols['Other'] // Use HBC Sub Strategy to pick the colour
                     };
                     
                     return point       
@@ -956,7 +803,7 @@ views:
           - type: grid
             grid_options:
               columns: full
-            columns: 10
+            columns: 13
             square: false
             cards:
               - type: custom:button-card
@@ -1015,11 +862,22 @@ views:
                     - padding: 2px
                     - border-radius: 4px
               - type: custom:button-card
-                name: Charge Solar
+                name: Solar
                 color_type: card
                 styles:
                   card:
                     - background-color: '#cddc39'
+                    - color: white
+                    - font-size: 10px
+                    - height: 22px
+                    - padding: 2px
+                    - border-radius: 4px
+              - type: custom:button-card
+                name: Limit
+                color_type: card
+                styles:
+                  card:
+                    - background-color: '#cdaa39'
                     - color: white
                     - font-size: 10px
                     - height: 22px
@@ -1069,9 +927,33 @@ views:
                     - height: 22px
                     - padding: 2px
                     - border-radius: 4px
+              - type: custom:button-card
+                name: Disabled
+                color_type: card
+                styles:
+                  card:
+                    - background-color: '#000000'
+                    - color: white
+                    - font-size: 10px
+                    - height: 22px
+                    - padding: 2px
+                    - border-radius: 4px
+              - type: custom:button-card
+                name: Error
+                color_type: card
+                styles:
+                  card:
+                    - background-color: '#ff0000'
+                    - color: white
+                    - font-size: 10px
+                    - height: 22px
+                    - padding: 2px
+                    - border-radius: 4px
             visibility:
-              - condition: not
-                conditions: []
+              - condition: state
+                entity_id: input_boolean.helios_optimizer_debug_mode
+                state:
+                  - 'on'
           - type: grid
             grid_options:
               columns: full
@@ -1155,6 +1037,11 @@ views:
                     - height: 22px
                     - padding: 2px
                     - border-radius: 4px
+            visibility:
+              - condition: state
+                entity_id: input_boolean.helios_optimizer_debug_mode
+                state:
+                  - 'off'
           - type: heading
             icon: mdi:shield-sun-outline
             heading: 'Link to Helios Dashboard: Controls'
@@ -1187,7 +1074,7 @@ views:
               rows: 10
             header:
               show: true
-              title: Helios Optimal Energy Plan Graph
+              title: Helios Optimal Energy Plan Graph (48h)
               show_states: false
               colorize_states: true
             span:
@@ -1214,11 +1101,13 @@ views:
                   right: 10
               xaxis:
                 type: datetime
+                title:
+                  text: Time (48h)
                 labels:
                   datetimeUTC: false
                   format: HH:mm
-                  rotate: -35
-                  offsetY: -3
+                  rotate: -30
+                  offsetY: -6
                   rotateAlways: true
               noData:
                 text: No Energy Plan Data Available
@@ -1449,7 +1338,7 @@ views:
                 | :---                  | :---                   |
                 | **Success**           | {{ a.get('success') }} | 
                 | **Result**            | {{ a.get('calc_result') }} | 
-                | **Optimize Time**     | {{ a.get('optimize_time'     ) }} |
+                | **Optimize Time**     | {{ a.get('calc_exec_time_ms'     ) }} |
                 | **Fun Cost**          | € {{ a.get('total_fun_cost'  ) }} |
                 | **Total Step Cost**   | € {{ a.get('total_step_cost' ) }} |
                 | **Total Delta Cost**  | € {{ a.get('total_delta_cost') }} |
@@ -1608,6 +1497,86 @@ views:
             entity_id: input_boolean.helios_optimizer_debug_mode
             state:
               - 'on'
+  - type: sections
+    path: helios-table
+    max_columns: 3
+    title: Helios Plan Table
+    icon: mdi:file-table-outline
+    header:
+      layout: center
+      card:
+        type: markdown
+        content: |
+          ### Helios Table Dashboard v1.0.0 for {{ user }} 
+           
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+      badges_position: bottom
+      badges_wrap: scroll
+    badges:
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: input_boolean.helios_optimizer_running
+        tap_action:
+          action: call-service
+          service: pyscript.helios_optimizer_hbc_task
+      - type: entity
+        show_name: true
+        show_state: false
+        show_icon: true
+        entity: input_boolean.helios_optimizer_debug_mode
+        tap_action:
+          action: toggle
+        name: Insights Mode
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-controls
+        icon: mdi:shield-sun-outline
+        text: Home
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-results
+        icon: mdi:shield-star-outline
+        text: Graphs
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-table
+        icon: mdi:file-table-outline
+        text: Table
+        color: green
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: /helios-optimizer/helios-parameters
+        icon: mdi:cog-outline
+        text: Parameters
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: picture
+            image:
+              media_content_id: /local/HeliosOptimizerBanner70.jpeg
+              media_content_type: ''
+              metadata:
+                navigateIds:
+                  - {}
+                  - media_content_type: ''
+                    media_content_id: __MANUAL_ENTRY__
+            grid_options:
+              columns: full
+            alt_text: Helios Optimizer
+            double_tap_action:
+              action: call-service
+              service: pyscript.helios_optimizer_hbc_task
       - type: grid
         cards:
           - type: heading
@@ -1697,3 +1666,512 @@ views:
           color: yellow
           opacity: 16
     cards: []
+  - type: sections
+    path: helios-parameters
+    title: Helios Parameters
+    icon: mdi:cog-outline
+    header:
+      layout: center
+      card:
+        type: markdown
+        content: |
+          ### Helios Settings Dashboard v1.0.0 for {{ user }} 
+           
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+      badges_position: bottom
+      badges_wrap: scroll
+    badges:
+      - type: entity
+        show_name: false
+        show_state: true
+        show_icon: true
+        entity: input_boolean.helios_optimizer_running
+        tap_action:
+          action: call-service
+          service: pyscript.helios_optimizer_hbc_task
+      - type: entity
+        show_name: true
+        show_state: false
+        show_icon: true
+        entity: input_boolean.helios_optimizer_debug_mode
+        tap_action:
+          action: toggle
+        name: Insights Mode
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-controls
+        icon: mdi:shield-sun-outline
+        text: Home
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-results
+        icon: mdi:shield-star-outline
+        text: Graphs
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: helios-table
+        icon: mdi:file-table-outline
+        text: Table
+      - type: shortcut
+        tap_action:
+          action: navigate
+          navigation_path: /helios-optimizer/helios-parameters
+        icon: mdi:cog-outline
+        text: Parameters
+        color: green
+    sections:
+      - type: grid
+        column_span: 3
+        cards:
+          - type: picture
+            image:
+              media_content_id: /local/HeliosOptimizerBanner70.jpeg
+            grid_options:
+              columns: full
+            alt_text: Helios Optimizer
+            double_tap_action:
+              action: call-service
+              service: pyscript.helios_optimizer_hbc_task
+      - type: grid
+        column_span: 1
+        background:
+          color: yellow
+          opacity: 16
+        cards:
+          - type: heading
+            icon: mdi:weather-sunny
+            heading: Optimization Parameters
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#optimization-parameters
+          - type: markdown
+            content: >-
+              <font color="grey"><i>The
+              <b>[Optimization](https://jos1958.github.io/ha-helios-optimizer/DOC#optimization-parameters)
+              Parameters</b> tune the basic operation of the Helios Optimizer
+              Model.</i></font>
+          - type: entities
+            entities:
+              - entity: input_select.helios_optimizer_step_size
+                name: Step Size (Minutes)
+              - entity: input_number.helios_optimizer_max_grid_import
+                name: Max Grid Import
+              - entity: input_number.helios_optimizer_max_grid_export
+                name: Max Grid Export
+              - entity: input_number.helios_optimizer_house_daily_usage
+                name: House Daily Usage (Avg)
+              - entity: input_select.helios_optimizer_solar_mode
+                name: Solar Mode
+              - entity: input_select.helios_optimizer_solar_source
+                name: Solar Forecast Source
+      - type: grid
+        column_span: 1
+        background:
+          color: yellow
+          opacity: 16
+        cards:
+          - type: heading
+            icon: mdi:battery-charging-80
+            heading: Battery Parameters
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#battery-parameters
+          - type: markdown
+            content: >-
+              <font color="grey"><i>The
+              <b>[Battery](https://jos1958.github.io/ha-helios-optimizer/DOC#battery-parameters)
+              Parameters</b> tune how the Helios Optimizer Mode uses the
+              battery. 
+
+              </i></font>
+          - type: entities
+            entities:
+              - entity: input_boolean.helios_optimizer_battery_enabled
+                name: Battery Enabled
+              - entity: input_number.helios_optimizer_soc_target_pct
+                name: Battery SOC Target
+              - entity: input_number.helios_optimizer_soc_min_pct
+                name: Battery SOC Min
+              - entity: input_number.helios_optimizer_soc_max_pct
+                name: Battery SOC Max
+              - entity: input_number.helios_optimizer_charge_limit
+                name: Battery Charge Limit
+              - entity: input_number.helios_optimizer_discharge_limit
+                name: Battery Discharge Limit
+              - entity: input_number.helios_optimizer_charge_efficiency
+                name: Battery Charge Efficiency
+              - entity: input_number.helios_optimizer_discharge_efficiency
+                name: Battery Discharge Efficiency
+      - type: grid
+        column_span: 1
+        background:
+          color: yellow
+          opacity: 16
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+        cards:
+          - type: heading
+            icon: mdi:weather-sunny
+            heading: Advanced Parameters
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters
+          - type: markdown
+            content: >-
+              <font color="grey"><i>The <b>Horizon Parameter</b> sets the
+              optimization period of the Helios Optimizer Model. The Model works
+              <b>best</b> with a horizon of <b>2 days</b> and a <b>shorter</b>
+              horizon may give unexpected behaviour! A horizon of 0 days
+              <b>disables</b> the Model.</i></font>
+          - type: entities
+            entities:
+              - entity: input_select.helios_optimizer_horizon
+                name: Horizon in Days
+          - type: markdown
+            content: >-
+              <font color="grey"><i> The
+              <b>[Advanced](https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters)
+              Parameters</b> tune the detailed operation of the Helios Optimizer
+              Model. They are only needed in **specific** situations (see the
+              **[documentation](https://jos1958.github.io/ha-helios-optimizer/DOC#advanced-parameters)
+              for details)**.</i></font>
+          - type: entities
+            entities:
+              - entity: input_number.helios_optimizer_start_step
+                name: Start Step (0 is Auto)
+              - entity: input_text.helios_optimizer_house_daily_distr
+                name: House Daily Usage Distribution (24 Hours)
+              - entity: input_select.helios_optimizer_interface
+                name: Optimizer Price Interface
+              - entity: input_select.helios_optimizer_price_type
+                name: Price Type used in HBC
+              - entity: input_select.helios_optimizer_source_provider
+                name: Price Data Provider
+              - entity: input_select.helios_optimizer_target_provider
+                name: Energy Provider (Contract)
+              - entity: input_boolean.helios_optimizer_net_metering_enabled
+                name: Net Metering (Saldering)
+      - type: grid
+        column_span: 1
+        background:
+          color: yellow
+          opacity: 16
+        cards:
+          - type: heading
+            icon: mdi:battery-charging-80
+            heading: Derived Parameters (HBC)
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#derived-parameters
+          - type: markdown
+            content: >-
+              <font color="grey"><i>The read-only <b>Derived Parameters</b>
+              below are generated by Helios using <b>HBC</b> and are only
+              displayed for validation purposes. They are input for the Helios
+              Optimizer Model.
+
+              </i></font>
+          - type: entities
+            entities:
+              - entity: input_text.helios_optimizer_version
+                name: Helios Version
+                card_mod:
+                  style: |
+                    :host{pointer-events: all; opacity: 0.6} 
+              - entity: input_number.helios_optimizer_steps
+                name: Optimization Steps
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: sensor.helios_template_hbc_maximum_energy
+                name: Maximum Energy (All Batteries)
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: sensor.helios_template_hbc_remaining_energy
+                name: Remaining Energy (All)
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: sensor.helios_template_hbc_total_soc
+                name: Total SOC (All)
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+          - type: heading
+            icon: mdi:battery-charging-80
+            heading: Generated Parameters (HBC)
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#derived-parameters
+          - type: markdown
+            content: >-
+              <font color="grey"><i>The read-only <b>settings</b> below are
+              generated for <b>HBC</b> by <b>Helios</b>. They control the HBC
+              batteries when the "Helios" strategy is selected in HBC.
+
+              </i></font>
+          - type: entities
+            entities:
+              - entity: input_select.helios_optimizer_hbc_sub_strategy
+                name: HBC Sub Strategy by Helios
+                card_mod:
+                  style: |
+                    :host{pointer-events: all; opacity: 0.6} 
+              - entity: input_number.helios_optimizer_hbc_net_power
+                name: HBC Net Power (+=C,-D)
+                card_mod:
+                  style: |
+                    :host{pointer-events: all; opacity: 0.6} 
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+      - type: grid
+        column_span: 1
+        background:
+          color: yellow
+          opacity: 16
+        cards:
+          - type: heading
+            icon: mdi:battery-charging-80
+            heading: HBC Settings
+            heading_style: subtitle
+            grid_options:
+              columns: 12
+              rows: auto
+            tap_action:
+              action: url
+              url_path: https://jos1958.github.io/ha-helios-optimizer/DOC#hbc-settings
+          - type: markdown
+            content: >-
+              <font color="grey"><i>These settings are determined by or
+              configured in <b>HBC</b>.</i></font>
+          - type: entities
+            entities:
+              - entity: input_number.house_battery_count
+                name: Battery Count
+                card_mod:
+                  style: |
+                    :host {
+                      pointer-events: none; /* Blokkeert alle muisklikken */
+                      opacity: 0.6;         /* Maakt het veld grijs/read-only */
+                    }
+              - entity: input_number.house_battery_total_max_available_energy
+                name: Maximum Energy
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: input_number.house_battery_total_available_energy
+                name: Available Energy
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: input_number.house_battery_total_battery_power
+                name: Battery Power
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: sensor.helios_template_hbc_max_charge_power
+                name: Max Charge Power (All)
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: sensor.helios_template_hbc_max_discharge_power
+                name: Max Discharge Power (All)
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: input_number.house_battery_strategy_sell_target_soc
+                name: HBC Sell Target SOC %
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: input_number.house_battery_strategy_charge_target_soc
+                name: HBC Charge Target SOC %
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+              - entity: input_select.house_battery_strategy_dynamic_data_source
+                name: HBC Tariff Data Source
+                card_mod:
+                  style: |
+                    :host{pointer-events: none; opacity: 0.6} 
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+    cards: []
+    max_columns: 3
+  - type: sections
+    title: Helios History
+    path: helios-history
+    icon: mdi:history
+    sections:
+      - type: grid
+        cards:
+          - type: history-graph
+            grid_options:
+              columns: full
+            entities:
+              - entity: input_select.helios_optimizer_battery_strategy
+                name: Helios Strategy
+              - entity: input_select.helios_optimizer_hbc_sub_strategy
+                name: Helios Sub-strat for HBC
+              - entity: input_select.house_battery_strategy
+                name: HBC Strategy
+              - entity: input_text.house_battery_strategy_active_sub_strategy
+                name: HBC Sub-strategy
+            title: Strategy History (Helios and HBC)
+            hours_to_show: 48
+            logarithmic_scale: false
+            expand_legend: true
+        column_span: 4
+      - type: grid
+        cards:
+          - type: custom:apexcharts-card
+            header:
+              title: Power History (Battery Totals) (Watt)
+              show_states: false
+              floating: true
+            apex_config:
+              legend:
+                show: true
+                position: bottom
+                horizontalAlign: center
+              xaxis:
+                type: datetime
+                labels:
+                  datetimeUTC: false
+              yaxis:
+                decimalsInFloat: 1
+                title:
+                  text: Power (Watt)
+            series:
+              - entity: input_number.helios_optimizer_hbc_net_power
+                name: Helios Power
+                extend_to: now
+                color: red
+                show:
+                  legend_value: false
+              - entity: sensor.helios_template_hbc_max_charge_power
+                name: Max Charge Power
+                extend_to: now
+                color: orange
+                opacity: 0.4
+                stroke_dash: 5
+                show:
+                  legend_value: false
+              - entity: sensor.helios_template_hbc_max_discharge_power
+                extend_to: now
+                name: Max Discharge Power
+                color: deep-orange
+                opacity: 0.4
+                stroke_dash: 5
+                invert: true
+                show:
+                  legend_value: false
+              - entity: sensor.house_total_battery_power
+                name: HBC Battery Power
+                extend_to: false
+                color: green
+                show:
+                  legend_value: false
+              - entity: sensor.p1_meter_power
+                name: P1 Meter Power
+                extend_to: false
+                color: light-grey
+                opacity: 0.3
+                show:
+                  legend_value: false
+            grid_options:
+              columns: full
+            span:
+              offset: -1d
+            graph_span: 48h
+          - type: tile
+            grid_options:
+              columns: 12
+              rows: 1
+            entity: input_number.helios_optimizer_hbc_net_power
+            name: Helios Current Power for HBC
+            vertical: false
+            features_position: bottom
+          - type: tile
+            entity: sensor.house_total_battery_power
+            grid_options:
+              rows: auto
+              columns: 12
+        column_span: 4
+        visibility:
+          - condition: state
+            entity_id: input_boolean.helios_optimizer_debug_mode
+            state:
+              - 'on'
+      - type: grid
+        cards:
+          - type: custom:apexcharts-card
+            header:
+              title: State of Charge History (Battery Totals)
+              show_states: false
+            apex_config:
+              legend:
+                show: true
+                position: bottom
+                horizontalAlign: center
+              xaxis:
+                type: datetime
+              yaxis:
+                decimalsInFloat: 1
+                title:
+                  text: State of Charge (SoC %)
+            series:
+              - entity: sensor.helios_template_hbc_total_soc
+                extend_to: false
+                name: Total Battery SoC
+            grid_options:
+              columns: full
+            span:
+              offset: -1d
+            graph_span: 48h
+          - type: tile
+            grid_options:
+              columns: 12
+              rows: 1
+            entity: sensor.helios_template_hbc_total_soc
+            name: Total Battery State of Charge
+            vertical: false
+            features_position: bottom
+        column_span: 4

@@ -1,8 +1,4 @@
 {
-    "provider_defaults": {
-        "vat_rate": 0.21,
-        "energy_tax": 0.09161
-    },
     "providers": {
         "custom": {
             "name": "Custom Provider Profile2",

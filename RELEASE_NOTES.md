@@ -2,7 +2,7 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
-## 0.9.8 (2026-12-??) 
+## 1.0.0 (2026-12-26) 
 **New Functionality
 - Improved the strategy explanation text, split some strategies and added some special strategies (e.g. Infeasible, Error, Disabled)
 - Conversion Table for the Helios Strategy to the Helios Sub-strategy for HBC (including fallback to self-consumption for errors)
@@ -16,12 +16,24 @@
 - Helios Power for Charging and Discharging made available to HBC-Plus 
 - Improved the Installation Manual (included HBC-plus info and simplified the procedure)
 - Helios Strategy Flow no longer needed for HBC-Plus (still required for HBC)
+- Test with HBC 5.14.1 HBC+ 1.3.2
 **Fixes:**
 - Removed the 'update_interval: 5' from both graphs since it does not seem to be necessary anymore with ApexCharts v2.5.1
 - Removed the strategy serie from the 'Prices and Strategy' Graph since it is only used in the tooltip which retrieves its own data using hass
 - Improved the area fill in the 'Optimal Energy Plan' Graph by increasing the opacity and replacing type=line by area for some series
 - Handle invalid source price data with import equals export price and null for market price
 - Preparation for replacing state in pyscript by a HeliosHass Class with a hass reference (future: helios_python/helios_hass2.py)
+**Updated files (ALL important Files are Updated!):** 
+  - All PyScript (*.py), including modules & helios_python folders!
+  - Dashboard (yaml), 
+  - Package (yaml), 
+  - Documentation (available online).
+- **Not updated:** 
+  - Banner Files (jpeg), 
+  - Node-Red Helios Strategy Flow (json) for HBC 
+  <br>**VERY IMPORTANT**: Do **NOT** Install the Helios Flow in HBC+,
+**Prerequisite:** Upgrade first to HA 2026.11 or higher for the latest Forecast.Solar Service
+**Detailed Upgrade Instructions:** see [Helios Optimizer Installation - Upgrade](INSTALL.md#upgrade).
 
 ## 0.9.7b (2026-12-11) - Helios Optimizer Quickfix for ApexCharts-card 2.5.x
 - Prices and Strategy Graph not loading after upgrade to ApexCharts-card 2.5.x (adapted fillColor logic) 

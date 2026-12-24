@@ -18,19 +18,19 @@ See [Helios Optimizer Why LP](WHY.md)
   - **Additional Dashboard Cards (via HACS)**: ApexCharts, card-mod and button-card .
 - **Download** the latest version from [GitHub](https://github.com/Jos1958/ha-helios-optimizer/releases).
 - Create the **missing folders** in Home Assistant.
-- Copy the **py files** to /pyscript and /pyscript/helios_python
+- Copy the **py files** to /pyscript and /pyscript/helios_python and /pyscript/modules
 - Copy the **configuration** file (helios_optimizer.yaml) to /packages
 - Copy the **banner** file (HeliosOptimizerBanner.jpeg and HeliosOptimizerBanner70.jpeg) to /www
 - **Create** a new Home Assistant **Dashboard** for Helios (from helios_dashboard.yaml including the **views:** line at the top).
-- Or **Add** the Helios Tabs to the HBC Dashboard yaml (from helios_dashboard.yaml but excluding the **views:** line).
-- Import the **Helios Strategy Flow** (02 strategy-helios-vx.xx.x-vy.y.y.json) in Node-RED and [Deploy].
-  <br>**Important:** First **Remove** the existing Helios Strategy Flow (json) in Node-RED when the flow is updated!
-- **Add** the **"Helios"** strategy to the options of input_select.house_battery_strategy in the HBC configuration file (house_battery_control.yaml).
+- For **HBC only** (**Not** applicable to **HBC+**):
+  - **Important:** First **Remove** a previously imported Helios Strategy Flow (json) in Node-RED when the flow is updated!
+  - Import the **Helios Strategy Flow** (02 strategy-helios-vx.xx.x-vy.y.y.json) in Node-RED and [Deploy].
+  - **Add** the **"Helios"** strategy to the options of input_select.house_battery_strategy in the HBC configuration file (house_battery_control.yaml).
 - **Restart** Home Assistant.
 - Adapt the **parameters** on the Helios Dashboard (Controls Tab) but try using the defaults at first.
-- Select your preferred **Solar Forecast Source** parameter: Forecast.Solar or Solcast
-- For a **Dry Run:** Select the **"Dynamic"** Strategy in **HBC**.
-  <br>HBC will follow the **Dynamic Strategy**, dynamic price info is refreshed and the Helios Optimizer produces an **Energy Plan**.
+- Select your preferred **Solar Forecast Source** parameter: **Forecast.Solar** or **Solcast**
+- For a **Dry Run:** Select the **"Dynamic"** Strategy in **HBC** or **Price** Strategy in **HBC+**
+  <br>HBC will follow the **Dynamic/Price Strategy**, dynamic price info is retrieved and the Helios Optimizer produces an **Energy Plan**.
 - For an **Update Run:** Select the **"Helios"** Strategy in **HBC** and HBC will follow the **Helios Strategy** according to the **Energy Plan**.
 <br>On the HBC **'Charge/Sell'** Tab under 'Charge and Sell Strategies' select **'state of charge'** for 'Charge until' and 'Sell until'.
 <br>Use similar values for the **Battery SOC Min and Max** in the Helios input parameters.
@@ -41,6 +41,7 @@ If the price are not as expected then you may need to adapt price type, data pro
 This is especially applicable when you are using a generic data provider with market prices.
 
 For a **detailed** installation procedure see [Helios Optimizer Installation](INSTALL.md).
+The detailed installation procedure also provides more info about the differences between **HBC** and **HBC+**.
 
 ## Upgrade
 
@@ -63,11 +64,12 @@ For **Upgrade Instructions** see [Helios Optimizer Installation - Upgrade](INSTA
 - **Price Provider Profile:** User definition of the Custom and Generic Provider Profile (e.g. Energy Tax, VAT, markups, Loss Factors)
 - **Configuration:** Advanced User Configuration via json file (now has Price Provider Profile and Strategy Mapping) - ongoing 
 - **Energy Providers:** Add additional **Energy Providers** with their related Provider Markups (Opslag) - ongoing.
+- **Limit Power in HBC+:** HBC+ will start charging/discharging at the power level as specified by Helios (HBC is ignoring the power level)
 
 ## Roadmap (2026-2027)
 - **Additional Models:** **Profit Optimization** is implemented, Additional models are **Cost Optimization** and **Self Consumption**.
 - **House Usage History:"** Determine House Usage **Forecast** from House Usage **History**.
-- **Limit Power in HBC:** Currently HBC will start charging/discharging at full power (independent of the Helios advice) (for HBC+)
+- **Limit Power in HBC:** Currently HBC will start charging/discharging at full power (independent of the Helios advice) (already implemented in HBC+)
 - **Device Support:** **EV** (highest priority), **Heat Pump**, and **Boiler** support (as **Deferrable** Devices).
 - **Modular Connectors:** Dedicated modules for **Energy Providers**, **Solar Forecasts**, Battery and Solar Inverter **Integrations**.
 - **Native HA Integration:** Pure Python Home Assistant **Custom Component** (HACS-ready), run without PyScript or external engines.

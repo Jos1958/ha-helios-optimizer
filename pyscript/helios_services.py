@@ -38,22 +38,32 @@
 #   2026-11-26: JR: V0.96  Added support for Helios Configuration File for Price Providers, Price Defaults and Helios to HBC Strategy Mapping
 #   2026-11-27: JR: V0.96  Added the helios_optimizer folder and below that folder split into export (HA & MS VSs), test & results (MS VS Regression testing)
 #   2026-11-30: JR: V0.97  Added a log file to helios that saves for each run the high level values of the payload and the length of the dictionaries, uses the new functions (max_size, count, header) of the raw_append_message
+#   2026-12-xx: JR: v0.98  Changes in services "xxx != None" in "(xxx is not None)", ha_get_state in simplied helios_hass, added syntaxerror exception for import errors, changed hello_world service
+#   2026-12-19: JR: v0.98  Improved handling of unavailability of the Helios Energy Plan entity (report back to the user interface)
+#   2026-12-19: JR: v0.98  Initialisation of Helios parameters with service instead of with state.set (fixing problem with reset of parameters to initial value after each restart of home assistant), made async for services
+#   2026-12-24: JR  v1.00  Finalize version 1 for 2027
 #
 #   Remark: For a full history see helios_main.py 
+#
+HELIOS_SERVICE_NAME  = 'Helios-Optim-Service'   # Name of the Helios Optimizer Service
+HELIOS_TASK_NAME     = 'Helios-Optim-Task'      # Name of the Helios Optimizer HBC Task
+HELIOS_MAIN_NAME     = 'Helios-Optim-Regr-Test' # Name of the Helios Optimizer Main Routine (Regression Test)
 
 # Check if imports are enabled (Only Applicable in the Home Assistant PyScript environment):
-service_run_counter = 0 # Initialize the service run counter (after each restart of HA/pyscript or refresh of the py file)
 IMPORTS_FAILED_SERV, HOME_ASSISTANT_SERV = False, False # Imports Not failed yet, Not in HA environment
-CSV_DELIMITER = ";"
 try:
     import sys  # For sys.path.append() to add the Home Assistant /config/pyscript folder to the path to allow /config/pyscript/helios_python to be found !!!
     import traceback # Traceback for Exception Handling (to get the full error message with line-nbr, etc)  
+    import datetime
 
     try: # Assume we are running in MS Visual Studio and not in Home Assistant (HA) and try to import the home_assistant_mock.py  
         # Home Assistant will not have the home_assistant_mock.py (and the import will FAIL): 
         from home_assistant_mock import * # Import the Home Assistant Mockup for Visual Studio (to allow PyScript testing in Visual Studio)
     except ImportError: # Mock Logger not found (hopefully we are running in Home Assistant)
         HOME_ASSISTANT_SERV = True
+except (SyntaxError) as e:
+    print(f"ImportError {repr(e)}")
+    raise SyntaxError(e)
 except (ImportError, Exception) as e:
     IMPORTS_FAILED_SERV = True # Allow the helios_services.py to be loaded without imports and report the error later on
     HOME_ASSISTANT_SERV = True # Imports only fail in Home Assistant (usually)
@@ -61,6 +71,7 @@ except (ImportError, Exception) as e:
     # Simplified version of helios_hass.py in case imports fail:
     def ha_entity_exist  (e_id: str): return state.exist(e_id)
     def ha_is_unavailable(e_id: str): return state.get(e_id).is_unavailable()
+    def ha_get_state(e_id: str, default_value=None): return state.get(e_id) if ha_entity_exist(e_id) else default_value
     def ha_set_state(e_id: str, value: str  = None, new_attributes = None, **attribs): state.set(e_id, value='unknown' if (value is None) or (value=='Unknown') else str(value), new_attributes=new_attributes, **attribs)
     def ha_set_int  (e_id: str, value: int  = None): state.set(e_id, value=('unknown' if value is None else str(int(value)) ))
     def ha_set_bool (e_id: str, value: bool = None): state.set(e_id, value=('unknown' if value is None else ('on' if value else 'off') ))
@@ -110,9 +121,8 @@ except NameError as e:
 
 # HASS_NO_ACCESS_SERV = True # Testing Hass no Access in Visual Studio (to test the error handling in helios_services.py)
 
-HELIOS_SERVICE_NAME  = 'Helios Optimizer Service'                  # Name of the Helios Optimizer Service
-HELIOS_TASK_NAME     = 'Helios Optimizer HBC Task'                 # Name of the Helios Optimizer HBC Task
-HELIOS_MAIN_NAME     = 'Helios Optimizer Regression Test'          # Name of the Helios Optimizer Main Routine (Regression Test)
+service_run_counter = 0 # Initialize the service run counter (after each restart of HA/pyscript or refresh of the py file)
+CSV_DELIMITER = ";"
 
 # Constant values for the Home Assistant Entities and Automations used by the Helios Service
 # Home Assistant Entities used by the Helios Optimizer Service (these entities must be created in Home Assistant before the service can be used)
@@ -149,6 +159,7 @@ HELIOS_INPUT_SOLAR_MODE  = 'input_select.helios_optimizer_solar_mode'           
 HELIOS_INPUT_SOLAR_SOURCE= 'input_select.helios_optimizer_solar_source'         # Input Select Helios Optimizer Solar Forecast Source (Dropdown with FORECAST_FS_INTEGR and FORECAST_FS_REST)
 
 HELIOS_INPUT_PRICE_SENSOR= 'input_select.helios_optimizer_price_entity_id'      # Input Select Helios Optimizer Price Sensor          (Dropdown with Source Price Data Sensors, currently not used)
+HELIOS_INPUT_INTERFACE   = 'input_select.helios_optimizer_interface'            # Input Select Helios Optimizer Interface             (Dropdown with HBC or HBC-Legacy)
 HELIOS_INPUT_PRICE_TYPE  = 'input_select.helios_optimizer_price_type'           # Input Select Helios Optimizer Price Type            (Dropdown with PT_IMPORT, PT_EXPORT and PT_MARKET)
 HELIOS_INPUT_SOURCE_PROV = 'input_select.helios_optimizer_source_provider'      # Input Select Helios Optimizer Source Provider       (Dropdown with Source Provider Names)
 HELIOS_INPUT_TARGET_PROV = 'input_select.helios_optimizer_target_provider'      # Input Select Helios Optimizer Target Provider       (Dropdown with Target Provider Names)
@@ -166,6 +177,7 @@ HELIOS_FORECAST_SOLAR_ALT= 'sensor.helios_optimizer_forecast_solar_hours'       
 HBC_STRAT_SELL_TARGET_SOC = 'input_number.house_battery_strategy_sell_target_soc'     # Sensor HBC Strategy Sell (Discharge) Target SOC Percentage
 HBC_STRAT_BUY_TARGET_SOC  = 'input_number.house_battery_strategy_charge_target_soc'   # Sensor HBC Strategy Buy  (Charge   ) Target SOC Percentage
 HBC_PRICE_DATA_SOURCE     = 'input_select.house_battery_strategy_dynamic_data_source' # Sensor HBC Price Data Source for Dynamic Strategy
+HBC_PLUS_GRIDLOCK_SUPPL   = 'input_select.house_battery_gridclock_provider'           # Sensor HBC+ Grid Lock Supplier (only applicable when Grid Lock is selected as dynamic data source)
 HBC_ENERGY_PRICE_DATA     = 'sensor.hbc_energy_prices_data'                           # Sensor HBC Energy Price Data (Generated only for strategies: Dynamic and Helios!)
 
 HELIOS_PLAN_NAME     = 'Helios Optimizer Energy Plan'              # Friendly Name for the Helios Result Entity
@@ -275,15 +287,16 @@ async def helios_optimizer_service(
         service_error_message = None
         service_begin_ts, service_computed_ts, service_end_ts = None, None, None
         calc_code, calc_result, total_fun_cost = 0, None, None # calc_code is changed to RC_SUCCESS below
-        export_folder = export_folder if export_folder else HELIOS_EXPORT # Make sure the input/output folder is filled (with default when None specified)
-        insight       = insight       if insight       else INSIGHT_STD   # Make sure the insight mode has a value
-        helios_config = helios_config if helios_config else {} # Empty Configuration when not specified
 
         service_run_counter += 1 # Increase the run count
 
         # Check if "Allow all imports?" is enabled in the PyScript Configuration:
         if IMPORTS_FAILED_SERV: # Report the import error that occured at the top of the helios_services.py (and/or in helios_common.py)
             raise ImportError(IMPORTS_FAILED_MSG)
+
+        export_folder = export_folder if export_folder else HELIOS_EXPORT # Make sure the input/output folder is filled (with default when None specified)
+        insight       = insight       if insight       else INSIGHT_STD   # Make sure the insight mode has a value
+        helios_config = helios_config if helios_config else {} # Empty Configuration when not specified
 
         service_begin_ts = datetime.now() 
         calc_code = RC_SUCCESS # Default to success, will be changed if an exception occurs
@@ -307,7 +320,7 @@ async def helios_optimizer_service(
         # Warning: The source price data is retrieved from HA when a source_price_sensor is specified and REPLACES the source_price_data that was sent as an argument
         # REMARK: Only used by the HA Helios Automation not by the new Helios HBC Automation Service !!!!! This data retrieval will become obsolete soon (when the automation is no longer used)
         # NO LONGER NEEDED SINCE HBC_TASK also receives the source_price_data from the entity (was needed for the home assistant automation)
-#       if (source_price_data == None) and source_price_sensor and state.exist(source_price_sensor): # Source Price Id specified and the entity exists in Home Assistant, retrieve the attributes of the entity as a dictionary
+#       if (source_price_data is None) and source_price_sensor and state.exist(source_price_sensor): # Source Price Id specified and the entity exists in Home Assistant, retrieve the attributes of the entity as a dictionary
 #           source_price_data2 = state.getattr(source_price_sensor) # Get the attributes of the source price entity as a dictionary (this is a Home Assistant specific function, not available in Visual Studio)       
     #       source_price_type1 = type(source_price_data)
     #       source_price_type2 = type(source_price_data2)
@@ -401,8 +414,8 @@ async def helios_optimizer_service(
         log.debug(f"[{HELIOS_SERVICE_NAME}]: Computed at {service_computed_ts.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]} with result '{calc_result}'")
         SERVICE_PERFORMANCE_MS.append(service_compute_ms) # Append this runs computation time (without state.sets)
 
-        payload['last_service_begin'     ] = datetime_isoformat_msec(service_begin_ts    ) if (service_begin_ts     != None) else None # Begin of the Service (YYYY:MM:DD HH:MM:SS:TTT)
-        payload["last_service_computed"  ] = datetime_isoformat_msec(service_computed_ts ) if (service_computed_ts  != None) else None # End Calculation      (YYYY:MM:DD HH:MM:SS:TTT)
+        payload['last_service_begin'     ] = datetime_isoformat_msec(service_begin_ts    ) if (service_begin_ts     is not None) else None # Begin of the Service (YYYY:MM:DD HH:MM:SS:TTT)
+        payload["last_service_computed"  ] = datetime_isoformat_msec(service_computed_ts ) if (service_computed_ts  is not None) else None # End Calculation      (YYYY:MM:DD HH:MM:SS:TTT)
         payload['service_compute_time_ms'] = round(service_compute_ms,1) # Add Total Calculation Execution Time for the Calculation to the payload (without the state.set)
 
     # HANDLE SERVICE EXCEPTIONS 
@@ -447,7 +460,7 @@ async def helios_optimizer_service(
             "version"                 : helios_version,
             "scipy"                   : scipy_version,
 
-            "last_service_begin"      : datetime_isoformat_msec(service_begin_ts) if (service_begin_ts != None) else None, # Start of the Run (YYYY:MM:DD HH:MM:SS:TTT)
+            "last_service_begin"      : datetime_isoformat_msec(service_begin_ts) if (service_begin_ts is not None) else None, # Start of the Run (YYYY:MM:DD HH:MM:SS:TTT)
             "last_calc_started"       : None, # Calculation did not complete
             "last_calc_stopped"       : None, # Calculation did not complete
             "last_service_computed"   : None, # Calculation did not complete
@@ -467,7 +480,7 @@ async def helios_optimizer_service(
     # REMARK: This section is executed when imports failed and will use in this case a simple version of the ha_* functions (as defined above) since the import of helios_hass.py did not happen
     try:    
         # Store the optimization result in the Home Assistant Helios Optimizer Energy Plan Entity and its attributes 
-        if ha_entity_exist(HELIOS_ENERGY_PLAN) and not ha_is_unavailable(HELIOS_ENERGY_PLAN):
+        if not ha_is_unavailable(HELIOS_ENERGY_PLAN): # Does the Helios Optimizer Energy Plan exist and is it available?
             # Entity already exist and has a value: Status and Attributes can be updated
             ha_set_state(
                 HELIOS_ENERGY_PLAN,
@@ -492,13 +505,13 @@ async def helios_optimizer_service(
             else: log.error(f"[{HELIOS_SERVICE_NAME}]: Entity {HELIOS_HBC_SUB_STRAT} does not exist!")
 
             if ha_entity_exist(HELIOS_HBC_NET_POWER): # The HBC Net Battery Power Entity and payload['current'] must exist 
-                hbc_net_battery_power = current.get('battery_net_power_w', None) if current else None # Get the Net Battery Power in Watt from the payload
-                ha_set_int(HELIOS_HBC_NET_POWER, value=int(hbc_net_battery_power) if hbc_net_battery_power != None else None) # Set the Net Battery Power for HBC (Charge is Positive, Discharge is Negative) in Watt
+                hbc_net_battery_power = current.get('battery_net_power_w', None) if (current is not None) else None # Get the Net Battery Power in Watt from the payload
+                ha_set_int(HELIOS_HBC_NET_POWER, value=int(hbc_net_battery_power) if (hbc_net_battery_power is not None) else None) # Set the Net Battery Power for HBC (Charge is Positive, Discharge is Negative) in Watt
             else: log.error(f"[{HELIOS_SERVICE_NAME}]: Entity {HELIOS_HBC_NET_POWER} does not exist!")    
 
             if state.exist(HELIOS_INPUT_STEPS): # The Helios Optimizer Steps Entity must exist
-                steps = payload.get('steps', None) if payload else None # Get the Number of Steps used by the Optimizer
-                ha_set_int(HELIOS_INPUT_STEPS, value=int(steps) if steps != None else None) # Set the Steps field (since it is now derived from horizon and step size)
+                steps = payload.get('steps', None) if (payload is not None) else None # Get the Number of Steps used by the Optimizer
+                ha_set_int(HELIOS_INPUT_STEPS, value=int(steps) if (steps is not None) else None) # Set the Steps field (since it is now derived from horizon and step size)
             else: log.error(f"[{HELIOS_SERVICE_NAME}]: Entity {HELIOS_INPUT_STEPS} does not exist!")    
 
         else: # The entity must already exist before we write to it (since otherwise a pyscript entity would be created)!
@@ -512,7 +525,7 @@ async def helios_optimizer_service(
             log.debug(f"[{HELIOS_SERVICE_NAME}]: Run Time (including state.set)={service_end_ms:.1f}ms")
             log.debug(f"[{HELIOS_SERVICE_NAME}]: Run Finished at {service_end_ts.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]} with result '{calc_result}'")
 
-            payload['last_service_end'     ] = datetime_isoformat_msec(service_end_ts) if (service_end_ts != None) else None # End of the Service Run (YYYY:MM:DD HH:MM:SS:TTT)
+            payload['last_service_end'     ] = datetime_isoformat_msec(service_end_ts) if (service_end_ts is not None) else None # End of the Service Run (YYYY:MM:DD HH:MM:SS:TTT)
             payload['service_total_time_ms'] = round(service_end_ms,1) # Add Total Service Execution Time including the Set Entity States to the payload
     
     # HANDLE SET STATE EXCEPTIONS:
@@ -564,7 +577,7 @@ def helios_optimizer_automation():
     automation.trigger(entity_id=HELIOS_AUTOMATION)
     
     # 3. Wait an extra 1 second otherwise the color change of the start button will not be visible if the optimization is very fast (e.g. less than 200 millisecond)
-    task.sleep(1)
+    task.sleep(1) 
     
     # 4. Turn off the helios optimizer running status (switches the button back to green)
     ha_set_state(HELIOS_RUNNING, "off", friendly_name=HELIOS_RUNNING_NAME)
@@ -575,16 +588,18 @@ def helios_optimizer_automation():
 # The service can also be called from the Helios Optimizer Dashboard using the "Start Helios Optimizer Task"
 @time_trigger("startup") # Triggered at startup of Home Assistant (after all other pyscripts have completed, e.g. helios_forecast.py which retrieves the new forecast at startup)
 @time_trigger("cron(1,16,31,46 * * * *)") # Triggered every 15 minutes at 1, 16, 31 and 46 minutes past the hour (to avoid conflicts with other tasks that run on the whole hour)
-@state_trigger(f"{HELIOS_FORECAST_SOLAR_ALT}") # Triggered when the alternative solar forecast (retrieved via a REST API is updated 
+@state_trigger(f"{HELIOS_FORECAST_SOLAR_ALT}") # Triggered when the alternative solar forecast (retrieved via a REST API) is updated, disabled for now!
 @service
-async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_min: int = 120, trigger_type=None, trigger_time=None):
+async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_min: int = 120, trigger_type=None, trigger_time=None, var_name=None):
     task.unique("helios_optimizer_task_lock", kill_me=True)  # This will kill this new instance (of the helios_optimizer_task_lock) immediately when another instance of the task is already running
 #   task.unique("helios_optimizer_task_lock", kill_me=False) # This will not kill this instance (of the helios_optimizer_task_lock) but will kill another (earlier) instance of the task that is still running, use this when using long sleeps in the optimizer
 
     if trigger_time == "startup": # Triggered by startup 
         log.warning(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Trigger Time={trigger_time}: Waiting 10 seconds ...")
         task.sleep(10) # Wait 10 seconds (this should be sufficient for the other pyscripts to complete, especially helios_forecast.py which retrieves the new forecast at startup)
-    log.info(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Started run {service_run_counter+1} after trigger type={trigger_type} at time={trigger_time}")
+    if trigger_type == "state": # Triggered by state change 
+        log.warning(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Trigger Type='{trigger_type}' for '{var_name}'")
+    log.info(f"[{HELIOS_SERVICE_NAME}]-HBC-Task: Started run {service_run_counter+1} after trigger type='{trigger_type}' at time={trigger_time} for var='{var_name}'")
 
     # 1. Turn on the helios optimizer running status (switches the button to orange)
 #   ha_set_bool(HELIOS_RUNNING, True, existing_only = True) # Set the Helios Running entity On (only when it exists)
@@ -606,7 +621,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             helios_config = await async_load_config(HELIOS_CONFIG_FNAME, HELIOS_FOLDER, raise_error=True) # Asynchronous load of the Helios Configuration File (raises an exception when json parsing fails and returns {} when file does not exist)
 
             # Initialize the Helios Optimizer Entities (executed only once until new entities are added in the next release)
-            helios_optimizer_init()
+            await helios_optimizer_init()
 
             payload = None
             raise_error = True # For all input parameters: An exception is thrown when an entity does not exist or contains an invalid format (e.g. not float) 
@@ -615,7 +630,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
     #       steps                 = ha_get_int  (HELIOS_INPUT_STEPS       , default_value=None , raise_error=raise_error) 
             step_size             = ha_get_int  (HELIOS_INPUT_STEP_SIZE   , default_value=None , raise_error=raise_error) 
             start_step            = ha_get_int  (HELIOS_INPUT_START_STEP  , default_value=None , raise_error=raise_error) 
-            steps =  days * int(24 * 60 / step_size) if (days and step_size and (step_size > 0)) else 0 # Calculate the number of steps from the number of days and the step size (when both are available)
+            steps =  days * int(24 * 60 / step_size) if ((days is not None) and (step_size is not None) and (step_size > 0)) else 0 # Calculate the number of steps from the number of days and the step size (when both are available)
     #       log.error(f"The values of steps {steps} size {step_size} start {start_step} have been retrieved!")
 
             max_grid_import_kw    = ha_get_float(HELIOS_INPUT_MAX_GRID_IMP, default_value=None , raise_error=raise_error) 
@@ -623,16 +638,15 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             house_daily_usage_kwh = ha_get_float(HELIOS_INPUT_HOUSE_USAGE , default_value=None , raise_error=raise_error) 
             house_daily_distr     = ha_get_text (HELIOS_INPUT_HOUSE_DISTR , default_value=None , raise_error=raise_error) 
             net_metering_enabled  = ha_get_bool (HELIOS_INPUT_NET_METERING, default_value=False, raise_error=False) # Net Metering Enabled (Salderingsregeling) is optional and defaults to False when not specified, since it is only applicable for 2026 
-    #       log.error(f"Net metering enabled1={net_metering_enabled}")
 
             # 2b. Check that house daily usage distribution is not an empty string (replace by None if so):
             house_size = None
-            if isinstance(house_daily_distr, str) and (house_daily_distr.strip(' ') == ''): # Nothing specified (empty string) for the house usage distribution
+            if (house_daily_usage_kwh is None) or (isinstance(house_daily_distr, str) and (house_daily_distr.strip(' ') == '')): # Nothing specified (empty string) for the house usage distribution
                 house_daily_distr = None # Disable the distribution (house daily usage will be divided evenly over the day)
             else:
                 # Do a dummy generate of the forecast to determine the house forecast step size (but just send the house daily distribution!)
                 house_energy_forecast = generate_forecast_for_distribution(house_daily_usage_kwh, house_daily_distr, expected_sizes=[24,48,96], name="house_daily_distr", decimals=ROUND_ENERGY_KWH2, raise_error=False)
-                if len(house_energy_forecast) > 0:
+                if (house_energy_forecast is not None) and len(house_energy_forecast) > 0:
                     house_size = int(24 * MINUTES_PER_HOUR / len(house_energy_forecast)) # Daily forecast length determines number of steps per day for the house daily usage distribution array
 
             # 2c. Determine the Solar Settings:
@@ -700,17 +714,30 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             # Default values for the Source and Target Provider are the HBC Tariff Data Source (when Source and Target Provider are 'HBC Data Source') but the User can select different Source/Target Providers on the Helios Dashboard
             # HBC+ (HBC Plus) can use Grid Clock (Country) Prices, which are market prices, for now all Grid Clock Sources are converted to the general Grid Clock Provider Profile (with market prices), user will have to select a target provider depending on the contract
             # In HBC+ 1.3 and higher: HBC+ will provide all three prices (Import, Export and Market) in the HBC Price Data Source (Helios will uses these as-is)
+            price_interface = ha_get_state(HELIOS_INPUT_INTERFACE  , default_value=None, raise_error=raise_error) # Get the Interface ('HBC', 'HBC-Legacy' or 'Custom')
             price_type      = ha_get_state(HELIOS_INPUT_PRICE_TYPE , default_value=None, raise_error=raise_error) # Get the Source Price Type ('market', 'import' or 'export')
             source_provider = ha_get_state(HELIOS_INPUT_SOURCE_PROV, default_value=None, raise_error=raise_error) # Get the Data   Provider of the Price (Tariff) Data
             target_provider = ha_get_state(HELIOS_INPUT_TARGET_PROV, default_value=None, raise_error=raise_error) # Get the Energy Provider (Contract)
             source_price_sensor = HBC_ENERGY_PRICE_DATA
             if ha_entity_exist(source_price_sensor): # HBC Price Data exists in Home Assistant, retrieve the attributes of the entity as a dictionary
                 hbc_price_data_source = ha_get_state(HBC_PRICE_DATA_SOURCE  , default_value=None, raise_error=raise_error) # Get the Tariff Data Source used in HBC to retrieve the Source Price Data
+                # Get the tarif source for grid clock from: input_select.house_battery_gridclock_provider
                 source_price_data     = ha_get_all_attr(source_price_sensor) # Get the attributes of the Source Price Data Entity as a dictionary 
+
+                # Determine which Main Provider to use (hbc_plus: 3 prices possible (min 1 price needed) or hbc_marks: 1 price only):
+                # See the helios_prices.py module for details of the main provider profiles
+                # Warning: In the price conversion the additional prices will also be ignored when import and export price are equal and market price is null in the input!
+                if (price_interface == 'HBC-Legacy'): # Legacy version: Uses only the 'price_key', usually for the import price but export and market is also possible (main provider profile: hbc_marks)
+                    main_provider = 'hbc_marks' # Remark: HBC Legacy provider works for HBC and HBC-Plus with and without Grid Clock (always just one price only)
+                else: # Not the legacy version: Uses the 'price_key', 'export_key' and 'market_key' to find prices in the price data (main provider profile: hbc_plus)
+                    main_provider = 'hbc_plus' # Remark: HBC Plus provider works for HBC (1 price only), HBC Plus without Grid Clock (1 price only) and for HBC Plus with Grid Clock (3 prices)
 
                 # Convert All 'Grid Clock XX' Price Data Sources to 'Grid Clock'
                 if (hbc_price_data_source.startswith("Grid Clock")): # HBC Price Source (provider) Key starts with Grid Clock?
                     hbc_price_data_source = 'Grid Clock' # Convert all Grid Clock countries to the General Grid Clock Provider Profile (no taxes or markups involved and all are market prices without vat)
+                    hbc_plus_supplier     = ha_get_state(HBC_PLUS_GRIDLOCK_SUPPL, default_value=None, raise_error=False) # Do not raise error when not exists since it is only available in HBC-Plus
+                    if (hbc_plus_supplier is not None): # Supplier available for Grid Clock?
+                        hbc_price_data_source = hbc_plus_supplier # Use the HBC Plus Supplier as price data source when Grid Clock is used as main provider
 
                 # User already has selected the Data and/or Energy Provider in HBC as the Price (Tariff) Data Source
                 # Note: HBC Data Source are not exactly the same as the Helios Profile keys but a Conversion Table is used when the (HBC) profile key is not found in the Helios Profiles
@@ -723,7 +750,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
                     hbc_datapoints_per_hour = convert_int(source_price_data.get('datapoints_per_hour', None), "HBC Price Data: Datapoints per Hour", default_int = None, allow_none=True)
                 except:
                     hbc_datapoints_per_hour = None
-                price_size = int(round(60 / hbc_datapoints_per_hour, 0)) if hbc_datapoints_per_hour else None
+                price_size = int(round(60 / hbc_datapoints_per_hour, 0)) if (hbc_datapoints_per_hour is not None) else None
             else:
                 source_price_data, price_size = {}, None # Optimizer will fail without price data, JR2026-10-28 JR: replace None by {}, optimizer will report that no price info available
 
@@ -738,12 +765,19 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
     # Whatever happened we will call the Helios Optimizer Service 
     # Note: An earlier error message will be passed so the user interface can be updated in helios optimizer service (in this case no further action will be taken by the service)
     try:
+#       log.error("Trying to call the helios optimizer service")
+        if ha_is_unavailable(HELIOS_ENERGY_PLAN): # Helios Optimizer Energy Plan Entity does not exist or is unavailable?
+            log.error("helios optimizer energy plan does not exist")
+            # No further processing possible without an Energy Plan Entity since the helios_optimizer_service reports back via the energy plan entity
+            # This error will be reported via a home assistant notification
+            raise ValueError(f"Helios Optimizer Energy Plan {HELIOS_ENERGY_PLAN} does not exist or is unavailable!") 
+
         # 3. Call the HA Service with the input parameters
         payload = await helios_optimizer_service(
             steps=steps, step_size=step_size, start_step=start_step, price_size=price_size, house_size=house_size, solar_size=solar_size,
             house_daily_usage_kwh=house_daily_usage_kwh, house_daily_distr=house_daily_distr,
             max_grid_import_kw=max_grid_import_kw, max_grid_export_kw=max_grid_export_kw,
-            source_price_sensor=source_price_sensor, main_provider='hbc_marks', price_type=price_type, source_provider=source_provider, target_provider=target_provider, # Price configuration info
+            source_price_sensor=source_price_sensor, main_provider=main_provider, price_type=price_type, source_provider=source_provider, target_provider=target_provider, # Price configuration info
             source_price_data=source_price_data, # HBC Price Data (Provider is HBC)
             net_metering_enabled=net_metering_enabled, # Net Metering Enabled (True/False) 
             optimize_ts_str=optimize_ts_str, optimize_off_min=optimize_off_min, # Use only for simulation purposes (Helios Optimizer service will add the current time and offset)
@@ -753,6 +787,7 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
             helios_config=helios_config,
         )
         
+#       log.error("Returned from the helios optimizer service")
     except Exception as e:
         # An error occured in calling the Helios Optimizer Service
         # The output is currently not applied to the Helios Output entity (and not visible on the user interface)
@@ -765,13 +800,15 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
 #           log.error(error_stack)        
         else:
             error_stack = None
+
         persistent_notification.create(title='Helios Optimizer HBC Task Failed',
             message=f"{error_message}", notification_id="helios_optimizer_task"
         )
         payload = {"success": False, "automation_message": error_message, "error_trace": error_stack} # Simplified payload for errors
 
     # 4. Wait an extra 1 second otherwise the color change of the start button will not be visible if the optimization is very fast (e.g. less than 200 millisecond)
-    task.sleep(1)
+    task.sleep(1) # Blocking call no longer allowed
+#   await asyncio.sleep(1)
     
     # 5. Turn off the helios optimizer running status (switches the button back to green)
 #   ha_set_bool(HELIOS_RUNNING, False, existing_only = True)
@@ -779,73 +816,89 @@ async def helios_optimizer_hbc_task(optimize_ts_str: str = None, optimize_off_mi
 
     return payload
 
-def helios_optimizer_init():
+async def helios_optimizer_init():
     """
     Helios Optimizer Initialisation of (new) Home Assistant Helios Optimizer Entities.
     Depending on the Helios Optimizer Version the HA Entities will be initialized.
     Typically Entities already initialized in an earlier version will not be initialized again.
     """ 
     init_count = -2 # Initialize the count of initialized entities to -2 (initialization not possible)
-    if ha_entity_exist(HELIOS_INPUT_VERSION) and not ha_is_unavailable(HELIOS_INPUT_VERSION): # Does the HA Helios Optimizer Version Entity Exist and not Unavailable?
+    # Does the HA Helios Optimizer Energy Plan Entity and the HA Helios Optimizer Version Entities Exist and are they Available?
+    if not (ha_is_unavailable(HELIOS_ENERGY_PLAN) or ha_is_unavailable(HELIOS_INPUT_VERSION)): 
         init_count = -1 # Initialize the count of initialized entities to -1 (initialization not needed)
         previous_version_tuple = parse_version(ha_get_text(HELIOS_INPUT_VERSION, "0.0.0"))
         current_version_tuple  = parse_version(HELIOS_VERSION)
         if (current_version_tuple > previous_version_tuple): # Helios Current Version is higher than the Previous Version (Warning: 0.9.1a and 0.9.1b are not different versions, version will not be updated!)
             init_count = 0 # Initialize the count of initialized entities to 0 (initialization needed)
             # Initialize Entities when new in a helios release (depending on the version):
-            if (previous_version_tuple < (0,3,0)): # Below v0.3.0 Optimizer Entities
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_STEPS       , STEPS       )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_STEP_SIZE   , STEP_SIZE   )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_START_STEP  , STEP_ZERO   )
+            try:
+                if (previous_version_tuple < (0,3,0)): # Below v0.3.0 Optimizer Entities
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_STEPS       , STEPS       , "int"  )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_STEP_SIZE   , STEP_SIZE   , "int"  )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_START_STEP  , STEP_ZERO   , "int"  )
 
-            if (previous_version_tuple < (0,3,1)): # Below v0.3.1 Maximum Grid Power Entities
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_MAX_GRID_IMP, MAX_GRID    )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_MAX_GRID_EXP, MAX_GRID    )
+                if (previous_version_tuple < (0,3,1)): # Below v0.3.1 Maximum Grid Power Entities
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_MAX_GRID_IMP, MAX_GRID    , "float")
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_MAX_GRID_EXP, MAX_GRID    , "float")
 
-            if (previous_version_tuple < (0,8,0)): # Below v0.8.0 all applicable optimizer arguments must be initialized
-                # Initialize the Helios House Daily Usage and House Daily Usage Distribution Entities:
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_HOUSE_USAGE , HOUSE_DAY   )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_HOUSE_DISTR , HOUSE_DISTR )
+                if (previous_version_tuple < (0,8,0)): # Below v0.8.0 all applicable optimizer arguments must be initialized
+                    # Initialize the Helios House Daily Usage and House Daily Usage Distribution Entities:
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_HOUSE_USAGE , HOUSE_DAY   , "float")
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_HOUSE_DISTR , HOUSE_DISTR , "text" )
 
-#               HELIOS_TEMPL_HBC_MAX_CAP 
-#               HELIOS_TEMPL_HBC_REM_ENGY
-#               HELIOS_TEMPL_HBC_TOT_SOC 
-                # Get some default battery values from HBC and use them when available (otherwise use the Helios defaults):
-                hbc_sell_target_soc = ha_get_float(HBC_STRAT_SELL_TARGET_SOC, SOC_MIN        , raise_error=False)
-                hbc_buy_target_soc  = ha_get_float(HBC_STRAT_BUY_TARGET_SOC , SOC_MAX        , raise_error=False) 
-                hbc_max_charge      = ha_get_float(HELIOS_TEMPL_HBC_MAX_CHG , 1000*MAX_CHARGE, raise_error=False) # Maximum HBC Battery Charge    Power in W
-                hbc_max_discharge   = ha_get_float(HELIOS_TEMPL_HBC_MAX_DIS , 1000*MAX_DISCH , raise_error=False) # Maximum HBC Battery Discharge Power in W
+    #               HELIOS_TEMPL_HBC_MAX_CAP 
+    #               HELIOS_TEMPL_HBC_REM_ENGY
+    #               HELIOS_TEMPL_HBC_TOT_SOC 
+                    # Get some default battery values from HBC and use them when available (otherwise use the Helios defaults):
+                    hbc_sell_target_soc = ha_get_float(HBC_STRAT_SELL_TARGET_SOC, SOC_MIN        , raise_error=False)
+                    hbc_buy_target_soc  = ha_get_float(HBC_STRAT_BUY_TARGET_SOC , SOC_MAX        , raise_error=False) 
+                    hbc_max_charge      = ha_get_float(HELIOS_TEMPL_HBC_MAX_CHG , 1000*MAX_CHARGE, raise_error=False) # Maximum HBC Battery Charge    Power in W
+                    hbc_max_discharge   = ha_get_float(HELIOS_TEMPL_HBC_MAX_DIS , 1000*MAX_DISCH , raise_error=False) # Maximum HBC Battery Discharge Power in W
 
-                # Initialize the Helios Battery Entities:
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_BAT_ENABLED , BAT_ON    ) 
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOC_TARGET  , SOC_TARGET)
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOC_MIN     , hbc_sell_target_soc)
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOC_MAX     , hbc_buy_target_soc )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_CHARGE_LIMIT, hbc_max_charge    / 1000) # Convert from W to kW
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_DISCH_LIMIT , hbc_max_discharge / 1000) # Convert from W to kW 
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_CHARGE_EFF  , BAT_EFF   )
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_DISCH_EFF   , BAT_EFF   )
+                    # Initialize the Helios Battery Entities:
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_BAT_ENABLED , BAT_ON                  , "bool"  ) 
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOC_TARGET  , SOC_TARGET              , "float" )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOC_MIN     , hbc_sell_target_soc     , "float" )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOC_MAX     , hbc_buy_target_soc      , "float" )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_CHARGE_LIMIT, hbc_max_charge    / 1000, "float" ) # Convert from W to kW
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_DISCH_LIMIT , hbc_max_discharge / 1000, "float" ) # Convert from W to kW 
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_CHARGE_EFF  , BAT_EFF                 , "float" )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_DISCH_EFF   , BAT_EFF                 , "float" )
 
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOLAR_MODE  , SOLAR_MODE) 
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOLAR_MODE  , SOLAR_MODE              , "option") 
 
-            if (previous_version_tuple < (0,9,3)): # Below v0.9.3 initialize the solar forecast Resource
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOLAR_SOURCE, FORECAST_FS_INTEGR)
+                if (previous_version_tuple < (0,9,3)): # Below v0.9.3 initialize the solar forecast Resource
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOLAR_SOURCE, FORECAST_FS_INTEGR      , "option")
 
-            if (previous_version_tuple < (0,9,4)): # Below v0.9.4 initialize the price data and Horizon
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_PRICE_TYPE  , PT_IMPORT)
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_SOURCE_PROV , HBC_DATA_SOURCE)
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_TARGET_PROV , HBC_DATA_SOURCE)
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_HORIZON     , DEFAULT_HORIZON)
+                if (previous_version_tuple < (0,9,4)): # Below v0.9.4 initialize the price data and Horizon
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_INTERFACE   , 'HBC'                   , "option") 
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_PRICE_TYPE  , PT_IMPORT               , "option")
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_SOURCE_PROV , HBC_DATA_SOURCE         , "text"  )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_TARGET_PROV , HBC_DATA_SOURCE         , "text"  )
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_HORIZON     , DEFAULT_HORIZON         , "int"   )
 
-            if (previous_version_tuple < (0,9,5)): # Below v0.9.5 initialize the Net Metering 
-                init_count += helios_optimizer_init_entity(HELIOS_INPUT_NET_METERING, False)
+                if (previous_version_tuple < (0,9,5)): # Below v0.9.5 initialize the Net Metering 
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_NET_METERING, False                   , "bool"  ) # Net metering is still allowed in 2026
 
-            # Update the Helios Optimizer Version (above initializations will not happen again afterwards until the version is increased):
-            ha_set_text(HELIOS_INPUT_VERSION, HELIOS_VERSION) # Store the latest version in HA Entity 
+                if (previous_version_tuple < (0,9,8)): # Below v0.9.8 initialize the interface
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_NET_METERING, False                   , "bool"  ) # Net metering is no longer applicable in 2027
+                    init_count += await helios_optimizer_init_entity(HELIOS_INPUT_INTERFACE   , 'HBC'                   , "option") # Assume the HBC interface which allows for multiple prices in the price data (HBC-legacy will pickup only one price)
+
+                # Update the Helios Optimizer Version (above initializations will not happen again afterwards until the version is increased):
+                ha_set_text(HELIOS_INPUT_VERSION, HELIOS_VERSION) # Store the latest version in HA Entity 
+
+            except Exception as e:
+                message = f"Exception in Initialization: {e}"
+                log.error(f"[{HELIOS_TASK_NAME}-Init]: {message}")
+                init_count = -3 # Exception count
+    else:
+        log.error(f"[{HELIOS_TASK_NAME}-Init] Helios Optimizer Parameters cannot be initialized")
 
     if (init_count != 0): # Initialization of Entities was needed or not possible
         try: # Create a Home Assistant Persistent Notification
-            if (init_count <= -2): # Version Entity does not exist
+            if (init_count <= -3):
+                title   = "Helios Optimizer Initialization Exception" # Message has been set earlier
+            if (init_count <= -2): # Version Entity does not exist 
                 title   = "Helios Optimizer Initialization Failed"
                 message = f"Helios Optimizer version entity is not available and no entities are initialized for version '{HELIOS_VERSION}'."
             elif (init_count > 0):
@@ -866,19 +919,37 @@ def helios_optimizer_init():
         except: # Not Possible outside Home Assistant!
             if title: log.warning(f"{title}: {message}")
 
-def helios_optimizer_init_entity(entity_id: str, value: any, raise_error = True) -> int:
+async def helios_optimizer_init_entity(entity_id: str, value: any, type_name: str = "text", raise_error = True) -> int:
     """Initialize an Entity State with the (default) value (Integer, Float, Boolean or String)."""
     entity_count = 0
     if ha_entity_exist(entity_id) and not ha_is_unavailable(entity_id):
         try:
-            if isinstance(value, bool): # First check on boolean (since a boolean is also an integer)
-                ha_set_bool(entity_id, value, existing_only=True)
-            elif isinstance(value, int):
-                ha_set_int(entity_id, value, existing_only=True)
-            elif isinstance(value, float):
-                ha_set_float(entity_id, value, existing_only=True)
-            else:
-                ha_set_text(entity_id, str(value), existing_only=True)
+            if type_name == "bool": # First check on boolean (since a boolean is also an integer)
+#               ha_set_bool(entity_id, value, existing_only=True)
+                if (value): # True? # hh.async_set_bool()
+                   await hass.services.async_call(domain="input_boolean", service="turn_on" , service_data=None, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False)
+                else:
+                   await hass.services.async_call(domain="input_boolean", service="turn_off", service_data=None, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False)
+            elif type_name == "int": # Warning: HA will internally always use the float format (e.g. "12.0" iso "12")!
+#               ha_set_int(entity_id, value, existing_only=True)
+                await hass.services.async_call( # hh.async_set_int()
+                    domain="input_number", service="set_value", service_data={"value": value}, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False
+                )
+            elif type_name == "float":
+#               ha_set_float(entity_id, value, existing_only=True) 
+                await hass.services.async_call( # hh.async_set_float()
+                    domain="input_number", service="set_value", service_data={"value": value}, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False
+                )
+            elif type_name == "option":
+#               ha_set_text(entity_id, value, existing_only=True) 
+                await hass.services.async_call( # hh.async_select_option()
+                    domain="input_select", service="select_option", service_data={"option": str(value)}, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False
+                )
+            else: # type_name == "text":
+#               ha_set_text(entity_id, str(value), existing_only=True) # hh.async_set_text()
+                await hass.services.async_call( # hh.async_set_text()
+                    domain="input_text", service="set_value", service_data={"value": str(value)}, blocking=True, context=None, target={"entity_id": entity_id}, return_response=False
+                )
 
             entity_count = 1 # Entity Updated
 
@@ -914,22 +985,39 @@ def helios_hello_world(
     Any Exception that is thrown will be caught and the error message will be returned aswell.
     The Service always returns a Dictionary with all of the Attributes or a single Attribute (attr_name: attr_value) or an Error/Exception.
     For debugging purposes it will also log the results of the retrieval of entity state, number of attributes and optional an entity attribute value.
+    A step has been introduced to trace the execution of the service and to find out where an error occurs (temporarily only) 
     """
-    results, message, error_message = {"Entity_id": entity_id, "Attr_Name": attr_name, "State": None, "Attr_Count": None, "message": None}, None, None
+    step = 4
+    message, error_message, error_stack = None, None, None
+    results = {"Entity_id": entity_id, "Attr_Name": attr_name, "State": None, "Attr_Count": None, "Message": None, "Step": None, "Error_Stack": None}
+    log.error(f"Helios Testing {step} HA={HOME_ASSISTANT_SERV} Imports={not IMPORTS_FAILED_SERV}")     
     try:
         if (entity_id is None) or (entity_id == ""): # Entity Id not specified?
             entity_id = HELIOS_ENERGY_PLAN # Use the default Helios Optimizer Energy Plan Entity Id
+        results['Entity_id'] = entity_id
 
-#       value = state.get(entity_id) # Get Entity using State (throws an exception when entity id does not exist)
-        if not state.exist(entity_id): # Does the Entity Exist?
-            error_message = f"Entity Id '{entity_id}' does not exist!"
-        elif IMPORTS_FAILED_SERV:
+        if IMPORTS_FAILED_SERV:
             error_message = IMPORTS_FAILED_MSG
         elif HASS_NO_ACCESS_SERV: # Report the hass access error that occured at the top of the helios_services.py 
             error_message = HASS_NO_ACCESS_MSG
+#       elif not state.exist: # existance of state or state.exist cannot be tested like this
+#           step = 5
+#           log.error(f"Helios Testing {step} State is not available!")     
+#           error_message = f"State is not available!"
+#       elif not state.exist(entity_id): # Does the Entity Exist?
+        elif not ha_entity_exist(entity_id): # Does the Entity Exist?
+            step = 6
+            log.error(f"Helios Testing {step} State available!")     
+            error_message = f"Entity Id '{entity_id}' does not exist!"
 
         else: # Entity exists (so we can retrieve the value and attributes)
-#           state_value= state.get(entity_id) # Get Entity using State
+            step = 7
+            log.error(f"Helios Testing {step} State available and {entity_id} exists!")     
+
+#           value = state.get(entity_id) # Get Entity using State (throws an exception when entity id does not exist)
+#           step = 8
+#            log.error(f"Helios Testing Get State available with value={value}!")     
+            
 #           attributes = state.getattr(entity_id) or {} # Get Entity Attributes using state.getattr (returns a Dictionary or None when entity does not exist, so use {} as default)
 #           if state_value is None: # Entity has no value (but can still have attributes, None is not an expected value for Home Assistant)
 #               message = f"Entity Id '{entity_id}' is None!"
@@ -943,7 +1031,13 @@ def helios_hello_world(
 #               message = f"Entity Id '{entity_id}' has State Value '{state_value}' and has {len(attributes)} attributes."                      
 
             str_value  = ha_get_state(entity_id) # Get Entity Value as a String using State
+            step = 9
+            log.error(f"Helios Testing {step} Value {str_value} found with ha_get_state!")     
+            
             attributes = ha_get_all_attr(entity_id) or {} # Get Entity Attributes using state.getattr (returns a Dictionary or None when entity does not exist, so use {} as default)
+            step = 10
+            log.error(f"Helios Testing {step} Attributes count={len(attributes)} found!")     
+            
             if str_value is None: # Entity has no value (but can still have attributes, None is not an expected value for Home Assistant)
                message = f"Entity Id '{entity_id}' is None!"
             elif not ha_has_value(entity_id): # Warning: This catches but unknown and unavailable already!
@@ -957,6 +1051,8 @@ def helios_hello_world(
             else: # Entity has a value and may have attributes
                 message = f"Entity Id '{entity_id}' has State='{str_value}' and has {len(attributes)} attributes."                      
 
+            step = 11
+            log.error(f"Helios Testing {step} Value checked and attributes checked!")     
             results['State'     ] = str(str_value) # Convert the state value to a string (is_unknown, is_unavailable, has_value are not longer possible on a string)
             results['Attr_Count'] = len(attributes)
             results['Message'   ] = message # Set the message (may be replaced later when an error occurs)
@@ -966,6 +1062,7 @@ def helios_hello_world(
             log.info(f"[{HELIOS_SERVICE_NAME}]: Get Entity-Attrs({entity_id})-Length: {len(attributes)}") # Return the number of attributes for the entity (can be 0 when no attributes exist)           
 
             if (attr_name != None): # Attribute name specified, retrieve the attribute value
+                results["Attr_Name"] = attr_name
                 if attr_name in attributes.keys(): # Does the attribute exist?
                     attr1_value = ha_get_attr(entity_id, attr_name, None)
                     if isinstance(attr1_value, str): # String? (Only print when attribute is a string, not dictionaries or lists)
@@ -991,6 +1088,7 @@ def helios_hello_world(
    
     except Exception as e:
         error_message = f"Exception for Entity '{entity_id}' with Attribute '{attr_name}': {repr(e)}"
+        error_stack = traceback.format_exc() # Retrieve the python error stack from traceback
 
     try: # Create a Home Assistant Persistent Notification
         if error_message is None: # No message yet so built one with the Entity Info (without all attributes)
@@ -1010,6 +1108,10 @@ def helios_hello_world(
 
     if error_message: # An error occurred (entity or attribute does not exist or an exception was thrown)
         log.error(f"[{HELIOS_SERVICE_NAME}-Hello-World] Error: {error_message}")
+        if error_stack:
+            log.error(error_stack)
         results['Message'] = error_message # Replace an existing message with the error message
-
+        results['Error_Stack'] = error_stack # Error Stack for additional info
+    
+    results['Step'] = step # For debugging purposes add the step value
     return results # Return always a dictionary 

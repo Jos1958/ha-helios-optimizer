@@ -10,13 +10,15 @@
 #   2026-11-23: JR: V0.9.6 Split of 'PyScript' functions that are used in multiple PyScript Services and moved them to this module (to be placed in the sub-folder modules)
 #   2026-11-26: JR: V0.9.6 Added Home Assistant Datetime Utility functions to Helios Hass (ha_now_ts and ha_now_info), used by Helios Forecast and Helios Services
 #   2026-11-27: JR  v0.96  Improved IO-handling (async_*) and error handling, including raise_error option and combine folder with path, create folder when needed (in raw_*)
-
-from ast import Dict
+#   2026-12-xx: JR: v0.98  Changes in helios_hass "xxx != None" in "(xxx is not None)", adapted ha_get_state, ha_get_text, ha_get_float, ha_get_int (error handling, logging, raise_error)
+#   2026-12-24: JR  v1.00  Finalize version 1 for 2027
 
 # Check if imports are enabled (Only Applicable in the Home Assistant PyScript environment):
 IMPORTS_FAILED_HASS, HOME_ASSISTANT_HASS = False, False # Imports Not failed yet, Not in HA environment
 try:
     import sys  # For sys.path.append() to add the Home Assistant /config/pyscript folder to the path to allow /config/pyscript/helios_python to be found !!!
+    import datetime
+    from ast import Dict   
 
     try: # Assume we are running in MS Visual Studio and not in Home Assistant (HA) and try to import the home_assistant_mock.py  
         # Home Assistant will not have the home_assistant_mock.py (and the import will FAIL): 
@@ -32,7 +34,8 @@ except (ImportError, Exception) as e:
 dt_util = None # Home Assistant Datetime Utility not yet available
 if not HOME_ASSISTANT_HASS:
     # Modules used by Visual Studio need to start with 'modules.' since they are always in a sub-folder 'modules'
-    from modules.helios_hass import * # Import the Helios Home Assistant functions from folder ./modules/
+    # from modules.helios_hass import * # Import the Helios Home Assistant functions from folder ./modules/
+    pass
 
 else: # Assume we are in Home Assistant (since the mockup was not found or imports have failed)
     if not IMPORTS_FAILED_HASS: # Further imports and sys functions only when (HA PyScript) import did not fail
@@ -40,6 +43,9 @@ else: # Assume we are in Home Assistant (since the mockup was not found or impor
             import homeassistant.util.dt as dt_util # pyright: ignore[reportMissingImports] # Get the HA Datetime Utility (especially important for container environments)
         except:
             pass # use OS datetime 
+
+#       from pyscript import state # Not always automatically available in Home Assistant in modules (sometimes loaded and sometimes not) so import it explicitly # pyright: ignore[reportMissingImports] 
+#       import logging # Not always automatically available in Home Assistant in modules (sometimes loaded and sometimes not) so import it explicitly 
 
         # Add for Home Assistant the Pyscript folder to the system path (not needed for MS Visual Studio since the main folder is already in the path)
         # Makes HA/PyScript search for pure python modules in (e.g. helios in /config/script/helios_python/helios_optimizer.py)
@@ -52,8 +58,8 @@ else: # Assume we are in Home Assistant (since the mockup was not found or impor
 if not IMPORTS_FAILED_HASS: 
     from helios_python.helios_common import * # Import helios_common.py 
 
-HELIOS_HASS_NAME  = 'Helios Optimizer Hass'  # Name of the Helios Optimizer Hass Module
-HELIOS_ASYNC_NAME = 'Helios Optimizer Async' # Name of the Helios Optimizer Async IO Functions in the Hass Module
+HELIOS_HASS_NAME  = 'Helios-Hass'  # Name of the Helios Optimizer Hass Module
+HELIOS_ASYNC_NAME = 'Helios-Async' # Name of the Helios Optimizer Async IO Functions in the Hass Module
 
 ##########################################################################################################################
 # Retrieve the current timestamp (datetime) from Home Assistant Datetime Utility                                         # 
@@ -126,7 +132,7 @@ async def async_append_message(path: str, msg: str, hdr: str = None, folder: str
     log.debug(f"Append Message to File '{path}' ...")
     char_count = 0
     formatted_msg = format_log_message(msg, add_ts, add_nl, separator=separator)
-    formatted_hdr = format_log_message(hdr, add_ts, add_nl, separator=separator) if hdr else None
+    formatted_hdr = format_log_message(hdr, add_ts, add_nl, separator=separator) if (hdr is not None) else None
     try: # Try running the Task Excecutor
         char_count = await task.executor(raw_append_message, path, msg=formatted_msg, hdr=formatted_hdr, folder=folder, max_size=max_size, msg_counter=msg_counter, append=append) # Use the task executor to run the raw_file_writer function
 #   except (NameError, AttributeError) as e: # If the task or the task.executor does not exist (NOT NEEDED anymore since the task.excecutor() has been added to the HA Mock) 
@@ -209,24 +215,6 @@ async def async_load_config(path: str, folder: str = None, raise_error: bool = F
 # Not yet applied to the Battery Management System (BMS)                 #
 # Warning: Use hass (instead of state) for python and custom_components! #
 ##########################################################################
-# Abnormal State Internal Values (applicable to Battery States and House Power Surplus State, copied from _batmgt_config.py):
-INITIAL_STATE   = "Initial"     # Initial version of a state at load of the pyscript or before retrieval from Home Assistant
-UNKNOWN_STATE   = "Unknown"     # Unknown state  (Used when the SOC of a battery or the House Power Surplus are temporary not available)
-UNAVAIL_STATE   = "Unavailable" # Unavailable state (Serious problem with getting access)
-FAILED_STATE    = "Failed"      # Failed state   (Used when an exception occurs while calculating the state)
-NOT_FOUND_STATE = "NotFound"    # Not Found      (Set at the start of the calculation/lookup, indicates that no valid state has been found)
-NONAME_STATE    = "NoStateName" # No Name        (Set when a state is retrieved for a state name of None, only allowed for optional states/results)
-
-# Home Assistant Entity values (copied from _batmgt_config.py):
-HA_ON        = "on"             # Home Assistant switch value for On
-HA_OFF       = "off"            # Home Assistant switch value for Off
-HA_UNK       = "Unk"            # Home Assistant switch value not yet retrieved
-HA_UNKNOWN   = "unknown"        # Home Assistant Stae is temporary not known (e.g. at startup), processing can continue because the value may come available later
-HA_UNAVAIL   = "unavailable"    # Home Assistant State is unavailable due to a connection error with the device or other more serious problem, perhaps better stop processing
-HA_UN_LIST   = [HA_UNKNOWN, HA_UNAVAIL] # Home Assistant List of Undefined States (unknown or unavailable)
-HA_FRNAME    = "friendly_name"  # Home Assistant attribute name for Friendly (Alternative) Name of a state 
-MAX_DELAY_VALUE = 99999         # Prevent overflow of timestamp delta's by replacing it by this value for delta's since fromtimestamp(0)
-
 def ha_service_exist(domain: str, service: str) -> bool:
     try:
         return hass.services.has_service(domain, service)
@@ -253,12 +241,18 @@ def ha_is_unavailable(entity_id: str):
     else:
         return False # State does not exist so it is NOT unavailable (return False)
 
+# Check if the entity state has a value
+# Returns True when the entity exist and is not unknown or unavailable
+# Note: Returns True for a blank value (use ha_has_value_extra if this should be False)
 def ha_has_value(entity_id: str): 
     if state.exist(entity_id): # State exists?
-        return state.get(entity_id).has_value() # Check if the state has a value (not unknown and not unavailable)
+        state_obj = state.get(entity_id)
+        return state_obj.has_value() # Check if the state has a value (not unknown and not unavailable)
     else:
         return False # State does not exist so it has no value (return False)
 
+# Check if the entity state has a value (extra)
+# Returns True when the entity exist, is not unknown or unavailable and is not blank ("")
 def ha_has_value_extra(entity_id: str): 
     if state.exist(entity_id): # State exists?
         value = state.get(entity_id) 
@@ -284,7 +278,7 @@ def ha_as_dict(entity_id: str) -> dict:
 # Internal State is a text value but represents the state of a Device or System.
 # Home Assistant states (for 'unknown' and 'unavailable') are integrated as state values (UNKNOWN_STATE and UNAVAIL_STATE). 
 # None is handled as equal to 'unknown' (Remark: None is not possible as a entity state value in HA).
-# For an Entity Id of None a NONAME_STATE is returned. For an non existing Entity an error will occur.
+# For an Entity Id of None a NONE_STATE is returned. For an non existing Entity an error will occur.
 # Warning: Battery Management is not yet migrated to helios common functions!
 def ha_get_state(entity_id: str, default_value: str = FAILED_STATE, ignore_undefined: bool = False, raise_error: bool = False) -> str: 
     """ 
@@ -292,10 +286,10 @@ def ha_get_state(entity_id: str, default_value: str = FAILED_STATE, ignore_undef
     Convert HA unknown and unavailable to "Unknown" and "Unavailable" unless ignore undefined is True (then the default value (FAILED_STATE) is returned)
     Warning: Use ha_entity_exist for separate handling of entities that do not exist (this function will throw an exception or return the default when raise_error is False)
     """
-    state_value, error_msg = NONAME_STATE, None # Initial value is not the default (NONAME_STATE will be returned when no entity id specified)
+    state_value, error_msg = NONE_STATE, None # Initial value is not the default (NONE_STATE will be returned when no entity id specified)
     try:
-        if (entity_id != None): # Entity Id specified?
-            state_value = state.get(entity_id) # Retrieve the state of the HA Entity
+        if (entity_id is not None): # Entity Id specified?
+            state_value = state.get(entity_id) # Retrieve the state of the HA Entity (fails with an exception if the entity does not exist)
 
         if (state_value in HA_UN_LIST or state_value is None) and ignore_undefined:
             state_value = default_value # Default value is returned when ignore undefined and (value is HA unknown or unavailable or None)
@@ -307,30 +301,36 @@ def ha_get_state(entity_id: str, default_value: str = FAILED_STATE, ignore_undef
                 state_value = UNAVAIL_STATE # Set the "Unavailable" state
             
     except (Exception) as e: # An error occurred while retrieving the state
-        if state.exist(entity_id): # Entity exist but State conversion failed (Remark: Not sure what can go wrong in state conversion)? 
+        if state_value != NONE_STATE: # No value assigned?
+            # Entity Id specified but Get failed with an exception
+            error_msg = f"State Get Failed for HA Entity '{entity_id}': {repr(e)}"
+        elif state.exist(entity_id): # Entity exist?
+            # Entity exist but State conversion failed (Remark: Not sure what can go wrong in state conversion)? 
             error_msg = f"State Conversion Failed for HA Entity '{entity_id}' with value '{state_value}': {repr(e)}"
         else: # Get performed but failed since entity does not exist
             error_msg = f"HA State Entity {entity_id} does NOT Exist!"
 
-        log.error(f"[{HELIOS_HASS_NAME}-HA-Get-State] Exception: {error_msg}")
         state_value = default_value # Usually: FAILED_STATE
     
-    if error_msg and raise_error:
-        raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+    if (error_msg is not None):
+        if raise_error:
+            raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+        else: # not raise_error
+            log.error(f"[{HELIOS_HASS_NAME}-HA-Get-State] Exception: {error_msg}")
         
-    return str(state_value) if (state_value != None) else None # Always return as string unless None
+    return str(state_value) if (state_value is not None) else None # Always return as string unless None
 
 # Get Text from Home Assistant Entity State 
 # For an non existing Entity an error will occur.
 def ha_get_text(entity_id, default_value: str = None, ignore_undefined: bool = True, raise_error: bool = False) -> str: 
     """ 
     Get Text from Home Assistant Entity State
-    By default "unknown" or "unavailable" values will return None but when ignore undefined is False the values will be returned as-is.
+    By default "unknown" or "unavailable" values will return the default value but when ignore undefined is False the values will be returned as-is.
     Warning: Use ha_entity_exist for separate handling of entities that do not exist (this function will throw an exception or return the default when raise_error is False)
     """
     state_value, error_msg = None, None
     try:
-        if (entity_id != None): # Entity Id specified?
+        if (entity_id is not None): # Entity Id specified?
             state_value = state.get(entity_id) # Retrieve the state of the HA Entity
 
         if (state_value in HA_UN_LIST or state_value is None) and ignore_undefined:
@@ -341,14 +341,15 @@ def ha_get_text(entity_id, default_value: str = None, ignore_undefined: bool = T
             error_msg = f"Text Retrieve Failed for HA Entity '{entity_id}': {repr(e)}"
         else: # Get performed but failed since entity does not exist
             error_msg = f"HA Text Entity {entity_id} does NOT Exist!"
-
-        log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Text] Exception: {error_msg}")
         state_value = default_value
             
-    if error_msg and raise_error:
-        raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+    if (error_msg is not None):
+        if raise_error:
+            raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+        else: # Not raise_error
+            log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Text] Exception: {error_msg}")
 
-    return str(state_value) if (state_value != None) else None # Always return as string unless None
+    return str(state_value) if (state_value is not None) else None # Always return as string unless None
 
 # Get Float from Home Assistant Entity State (copied from state_get_float in _batmgt_util.py)
 # Warning: Battery Management is not yet migrated to helios common functions!
@@ -363,8 +364,9 @@ def ha_get_float(entity_id: str, default_value: float = None, ignore_undefined: 
     """
     state_value, float_value, error_msg = None, None, None
     try:
-        if (entity_id != None): # Entity Id specified?
-            state_value = state.get(entity_id) # Retrieve the state of the HA Entity (throws an exception when the entity does not exist)
+        if (entity_id is not None): # Entity Id specified?
+            # JR2026-12-11: for Home Assistant Mock state.get() now returns a MockObject instead of a string so first convert to a string since float does non accept MockState
+            state_value = str(state.get(entity_id)) # Retrieve the state of the HA Entity (throws an exception when the entity does not exist)
 
         # float() works for numbers (e.g. 10 or 10.5) and string numbers (e.g. "10.5")
         # but fails for None, "unavailable" of "unknown"
@@ -372,19 +374,20 @@ def ha_get_float(entity_id: str, default_value: float = None, ignore_undefined: 
             state_value = default_value  # Return default_value when ignore undefined and (value is unknown or unavailable or None)
 
         # Try to convert the value to float (will fail with an exception when value is not a float or an integer (including for unknown and unavailable))
-        float_value = float(state_value) if (state_value != None) else None # Convert from string to float unless None
+        float_value = float(str(state_value)) if (state_value is not None) else None # Convert from string to float unless None
     
     except (Exception) as e: # Conversion Error or Get Error (Remark: used for floats but also for integers)
         if state.exist(entity_id): # Entity exist but Float conversion failed?
             error_msg = f"Float or Integer Conversion Failed for HA Entity '{entity_id}' with value '{state_value}': {repr(e)}"
         else: # Get performed but failed since entity does not exist
-            error_msg = f"HA Float or Integer Entity {entity_id} does NOT Exist!"
-
-        log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Float] Exception: {error_msg}")
+            error_msg = f"Float or Integer Entity {entity_id} does NOT Exist!"
         float_value = default_value
 
-    if error_msg and raise_error:
-        raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+    if (error_msg is not None):
+        if raise_error:
+            raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+        else: # Not raise_error
+            log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Float] Exception: {error_msg}")
 
     return float_value
 
@@ -395,14 +398,15 @@ def ha_get_bool(entity_id: str, default_value: bool = False, ignore_undefined: b
     """
     state_value, bool_value, error_msg = None, None, None
     try:
-        if (entity_id != None): 
-            state_value = state.get(entity_id) # Retrieve the state of the HA Entity
+        if (entity_id is not None): 
+            # JR2026-12-11: for Home Assistant Mock state.get() now returns a MockState instead of a string so first convert to a string 
+            state_value = str(state.get(entity_id)) # Retrieve the state of the HA Entity
 
         if (state_value in HA_UN_LIST or state_value is None) and ignore_undefined:
             state_value = default_value # Return default_value when ignore undefined and (value is unknown or unavailable or None)
 
         # Convert the value to bool (only for state_value is 'on')
-        bool_value = (state_value == HA_ON) if (state_value != None) else None # Convert from string to bool unless None
+        bool_value = (state_value == HA_ON) if (state_value is not None) else None # Convert from string to bool unless None
 #       log.info(f"[{HELIOS_SERVICE_NAME}-ha-get-bool] Boolean Value: {state_value} -> {bool_value}")
 
     except (Exception) as e: # Conversion Error for Boolean
@@ -410,12 +414,13 @@ def ha_get_bool(entity_id: str, default_value: bool = False, ignore_undefined: b
             error_msg = f"Boolean Conversion Failed for HA Entity '{entity_id}' with value '{state_value}': {repr(e)}"
         else: # Get performed but failed since entity does not exist
             error_msg = f"HA Boolean Entity {entity_id} does NOT Exist!"
-
-        log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Bool] Exception: {error_msg}")
         bool_value = default_value
 
-    if error_msg and raise_error:
-        raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+    if (error_msg is not None):
+        if raise_error:
+            raise ValueError(error_msg) # Raise a (new) exception with the error message (instead of returning the default value)
+        else: # Not raise_error
+            log.error(f"[{HELIOS_HASS_NAME}-HA-Get-Bool] Exception: {error_msg}")
 
     return bool_value
 
@@ -423,9 +428,9 @@ def ha_get_bool(entity_id: str, default_value: bool = False, ignore_undefined: b
 # Warning: Battery Management is not yet migrated to helios common functions!
 def ha_get_int(entity_id: str, default_value: int = None, ignore_undefined: bool = True, raise_error: bool = False) -> int:
     float_value = None # Start with a Float (not with an integer)
-    if (entity_id != None): # Entity Id defined?
+    if (entity_id is not None): # Entity Id defined?
         float_value = ha_get_float(entity_id, default_value, ignore_undefined, raise_error) # # Retrieve the state of the HA Entity as a float (only later convert to integer)
-    return round(float_value) if (float_value != None) else None # Convert to an integer
+    return round(float_value) if (float_value is not None) else None # Convert to an integer
 
 # Get All the Attributes of a Home Assistant Entity
 # Returns Dictonary with all Attribute or None when the Entity does not exist
@@ -440,7 +445,7 @@ def ha_get_all_attr(entity_id: str) -> dict:
 def ha_get_attr(entity_id: str, attr_name: str, default_value = None):
     value = default_value
     attributes = ha_get_all_attr(entity_id)
-    if (attributes != None) and attr_name in attributes.keys(): 
+    if (attributes is not None) and attr_name in attributes.keys(): 
         value = attributes[attr_name]
     return value
 
@@ -450,11 +455,11 @@ def ha_get_attr(entity_id: str, attr_name: str, default_value = None):
 def ha_set_state(entity_id: str, value: str = None, new_attributes: dict = None, existing_only: bool = False, **attribs) -> bool:
     updated = False
     if not existing_only or ha_entity_exist(entity_id):
-        if (entity_id != None):
-            state_value = HA_UNKNOWN if (value == None) else str(value) # Replace a None value by HA 'unknown' ("Onbekend" in Nederlands)
+        if (entity_id is not None):
+            state_value = HA_UNKNOWN if (value is None) else str(value) # Replace a None value by HA 'unknown' ("Onbekend" in Nederlands)
             if (value == UNKNOWN_STATE): state_value = HA_UNKNOWN # Replace a "Unknown"     by HA 'unknown'
             if (value == UNAVAIL_STATE): state_value = HA_UNAVAIL # Replace a "Unavailable" by HA 'unavailable'
-            if (new_attributes == None):
+            if (new_attributes is None):
                 state.set(entity_id, state_value, **attribs)
             else:    
                 state.set(entity_id, state_value, new_attributes=new_attributes, **attribs)
@@ -466,8 +471,8 @@ def ha_set_state(entity_id: str, value: str = None, new_attributes: dict = None,
 def ha_set_text(entity_id: str, value: str = None, existing_only: bool = False) -> bool:
     updated = False
     if not existing_only or ha_entity_exist(entity_id):
-        if (entity_id != None):
-            state_value = HA_UNKNOWN if (value == None) else str(value) # Replace a None value by HA "unknown" ("Onbekend" in Nederlands)
+        if (entity_id is not None):
+            state_value = HA_UNKNOWN if (value is None) else str(value) # Replace a None value by HA "unknown" ("Onbekend" in Nederlands)
             state.set(entity_id, state_value)
             updated = True
     return updated # True when updated
@@ -485,8 +490,8 @@ def ha_set_attr(entity_id: str, attr_name: str, value):
 def ha_set_int(entity_id: str, value: int = None, existing_only: bool = False) -> bool:
     updated = False
     if not existing_only or ha_entity_exist(entity_id):
-        if (entity_id != None):
-            state_value = HA_UNKNOWN if (value == None) else str(int(value)) # Replace a None value by HA "unknown" ("Onbekend" in NL)
+        if (entity_id is not None):
+            state_value = HA_UNKNOWN if (value is None) else str(int(value)) # Replace a None value by HA "unknown" ("Onbekend" in NL)
             state.set(entity_id, state_value)
             updated = True
     return updated # True when updated
@@ -495,8 +500,8 @@ def ha_set_int(entity_id: str, value: int = None, existing_only: bool = False) -
 def ha_set_float(entity_id: str, value: float = None, existing_only: bool = False) -> bool:
     updated = False
     if not existing_only or ha_entity_exist(entity_id):
-        if (entity_id != None):
-            state_value = HA_UNKNOWN if (value == None) else str(float(value)) # Replace a None value by HA "unknown" ("Onbekend" in NL)
+        if (entity_id is not None):
+            state_value = HA_UNKNOWN if (value is None) else str(float(value)) # Replace a None value by HA "unknown" ("Onbekend" in NL)
             state.set(entity_id, state_value)
             updated = True
     return updated # True when updated
@@ -505,8 +510,8 @@ def ha_set_float(entity_id: str, value: float = None, existing_only: bool = Fals
 def ha_set_bool(entity_id: str, value: bool = None, existing_only: bool = False) -> bool:
     updated = False
     if not existing_only or ha_entity_exist(entity_id):
-        if (entity_id != None):
-            state_value = HA_UNKNOWN if (value == None) else (HA_ON if value else HA_OFF) # Replace a None value by HA "unknown" ("Onbekend" in NL)
+        if (entity_id is not None):
+            state_value = HA_UNKNOWN if (value is None) else (HA_ON if value else HA_OFF) # Replace a None value by HA "unknown" ("Onbekend" in NL)
             state.set(entity_id, state_value)
             updated = True
     return updated # True when updated

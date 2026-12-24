@@ -1,5 +1,5 @@
 # Module: HELIOS Forecast - Python Function to Parse the |Forecast.Solar service output and generate a Solar Forecast Array (24h or 48h) for today and tomorrow.
-# HELIOS is the Home Energy Linear Integrated Optimization Service which used the Helios Forecast data to calculate the Optimal Energy Plan.
+# HELIOS is the Home Energy Linear Integrated Optimization Service which uses the Helios Forecast data to calculate the Optimal Energy Plan.
 #
 # The forecast_solar.get_forecast is a service provided by the forecast.solar integration (which is a prerequisite for calling the service).
 # The service requires a config_entry which is retrieved from hass. 
@@ -18,6 +18,7 @@
 #   2026-11-23: JR: V0.96  Using helios_hass.py in /pyscript/modules for state functions (ha_set_state instead of state.set)
 #   2026-11-26: JR: V0.96  Added support for Solcast and reorganized Forecast.Solar functions
 #   2026-11-26: JR: V0.9.6 Added Home Assistant Datetime Utility functions to Helios Hass (ha_now_ts and ha_now_info), used by Helios Forecast and Helios Services
+#   2026-12-24: JR  v1.00  Finalize version 1 for 2027
 
 # Check if imports are enabled (Only Applicable in the Home Assistant PyScript environment):
 IMPORTS_FAILED_FOR, HOME_ASSISTANT_FOR = False, False # Imports Not failed yet, Not in HA environment
@@ -54,7 +55,7 @@ else: # Assume we are in Home Assistant (since the mockup was not found or impor
 if not IMPORTS_FAILED_FOR: 
     from helios_python.helios_common import * # Import the Pure Python Helios Common Functions 
 
-HELIOS_FORECAST_NAME       = 'Helios Optimizer Solar Forecast'                # Name of the Helios Optimizer Solar Forecast
+HELIOS_FORECAST_NAME       = 'Helios-Forecast' # Name of the Helios Optimizer Solar Forecast Module
 
 HELIOS_FORECAST_SOLAR      = 'pyscript.helios_optimizer_forecast_solar_data' # Sensor filled from existing Forecast.Solar integration and service
 HELIOS_FORECAST_SOLAR_NAME = 'Helios Optimizer Forecast.Solar Data (60-min) from Integration Service'
@@ -172,7 +173,7 @@ def retrieve_forecast_solar_data(today: datetime, tomorrow: datetime, run_time_s
             solar_response = None # Forecast data will not be procesed when the service call failed (error_msg will be set))
 
     # *** BUILT *** a single Forecast.Solar Array (for today and tomorrow):
-    if error_msg is None: # No errors found?
+    if (error_msg is None): # No errors found?
         forecast_response, today_total_kwh = built_forecast_array(
             today, forecasts_watt_hour, days_total_wh, available_days, step_size
         )
@@ -245,7 +246,7 @@ def retrieve_solcast_data(today: datetime, tomorrow: datetime, run_time_str: str
         solcast_response = None # Forecast data will not be procesed when the service call failed (error_msg will be set))
 
     # *** BUILT *** a single Solcast Array (for today and later) and Update the Solar Forecast Sensor:
-    if error_msg is None: # No errors found?
+    if (error_msg is None): # No errors found?
         forecast_response, today_total_kwh = built_forecast_array(
             today, forecasts_watt_hour, days_total_wh, available_days, step_size
         )
@@ -510,7 +511,7 @@ def update_forecast_sensor(entity_id: str, friendly_name: str, failed: bool, sil
        # If the existing data is from today then we will keep the data until the end of the day:
        if ha_entity_exist(entity_id): # Earlier Forecast result available in the entity?
             current_result = ha_get_attr(entity_id, FORECAST_DATA_ATTR, None) # Retrieve the existing forecast result attribute (can this still be used for today?)
-            current_start  = current_result.get(FORECAST_START_ATTR, None) if current_result else None # Get the current start of the existing forecast result
+            current_start  = current_result.get(FORECAST_START_ATTR, None) if (current_result is not None) else None # Get the current start of the existing forecast result
             try:
 #               current_result, current_start = {"some_dummy_result": 'whatever'}, "2026-10-19 00:00" # Dummy previous forecast for testing
                 current_start_ts = datetime.fromisoformat(current_start)
@@ -538,7 +539,7 @@ def update_forecast_sensor(entity_id: str, friendly_name: str, failed: bool, sil
         message=entity_msg,
         run_time=run_time_str,
         # New Forecast Response (or None when an error occured and previous forecast is for today or {} when previous forecast is old):
-        new_attributes=forecast_response if update_previous_forecast else None # New forecast (None will not update the other attributes)
+        new_attributes=forecast_response if (update_previous_forecast is not None) else None # New forecast (None will not update the other attributes)
     )
 
     # For the return response add also the message and the run time string to the response

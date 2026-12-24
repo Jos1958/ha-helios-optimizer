@@ -62,13 +62,16 @@ Tips how to fix this issue completely are welcome.
 After a succesfull optimization the graphs will be available again.
 
 - Helios **Input Fields** are **reset** to **zero** or their minimum value after each restart of Home Assistant.
-<br>In some installation the input fields are (partially) reset after each reset and may cause an infeasible solution.
+<br>In some installation the input fields are (partially) reset after each restart of Home Assistant and may cause an infeasible solution.
 It is still unclear how exactly this happens since there are also many other installations where it is not a problem.
 It has to do will the initialization of the fields (depending on the release number) which not always is working 100% correctly.
 The problem can be fixed by calling the 'input_number.set_value' service for each input field with the problem.
 Or alternatively changing the value on the dashboard (temporarily and change it back later).
 Home Assistant restores the values from .storage/core.restore_state after each restart of Home Assistant and
 for some reason the initialization value is not always set in this file.
+<br>Helios 1.0.0 now uses the Home Assistant Set Value Service to initialize the Helios Parameters.
+This should fix the problem with the reset of the parameters.
+You may want to change the Helios version to 0.0.0 and re-run the optimizer to re-initialize the parameters one more time (this time with the HA service).
 **Warning:** Do NOT adapt this HA system file manually!
 
 ## Behaviour of the Strategy Selection in Helios Optimizer

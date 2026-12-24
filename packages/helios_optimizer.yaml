@@ -191,7 +191,7 @@ input_number:
     icon: mdi:flash  
     min: -20000
     max: 20000
-    step: 1    
+    step: 1
     initial: 0
     mode: box
 
@@ -228,10 +228,6 @@ input_text:
     #hours:   "[ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]"
     #initial: "[ 1, 1 ,1, 1, 1, 1, 1, 3, 3, 2, 2, 2, 3, 2, 2, 2, 2, 3,12,12, 8, 8, 3, 1]"
   
-  helios_optimizer_test:
-    name: "Helios Optimizer Test"
-    initial: "Hallo"
-    
 ###########################################################################################################
 # INPUT_SELECT
 ###########################################################################################################
@@ -282,7 +278,19 @@ input_select:
     icon: mdi:cash
     options:
       - "sensor.hbc_energy_prices_data"
-      
+  
+  helios_optimizer_interface:
+  # Select a Helios works with application 
+  # HBC will work with HBC and HBC+ but HBC-Legacy will ignore additional prices (sell and market) in the price data
+  # In the future custom will support a full customization of the input entities
+    name: "Helios Optimizer Interface"
+    icon: mdi:usb
+    options:
+      - HBC
+      - HBC-Legacy
+    # - Custom 
+    #initial: "HBC"
+  
   helios_optimizer_price_type:
   # Price Type is an input for the Helios Optimizer and defines which type of price is used in the Source Price Data
   # In HBC the Price Data is loaded when using the Dynamic or Helios Strategy from a Data Source
@@ -365,20 +373,29 @@ input_select:
   # Output from the Helios Optimizer 
   # Defines the Current Battery Strategy as selected by the Optimizer for the current step
     name: "Helios Optimizer Battery Strategy"
-    icon: mdi:strategy
+    icon: mdi:notebook-check
     options:
-      - unknown          # No Strategy determined yet 
+      - unknown          # No Strategy determined yet (Unknown)
       - Skipped          # No Strategy applicable for steps in the past (not used as current strategy)
       - Sell             # Sell for a profit (Discharges the battery) at high price
-      - Buy              # Buy for a profit  (Charges    the battery) at low  price
       - Discharge        # Discharge (when battery SoC is above the Maximum)
+      - NOM-A            # Self Consumption: Prevent Import by Discharging the Battery
+      - Buy              # Buy for a profit  (Charges    the battery) at low  price
       - Charge           # Charge    (when battery SoC is below the Minimum)
-      - Charge Solar     # Charge when surplus PV is available, batteries will not discharge     
-      - NOM              # Prevent Import and Export by Discharging and Charging of the Battery (Self Consuption)
-      - NOM-C            # Zero Export, No Discharge of Battery (Battery Empty)
-      - NOM-D            # Zero Import, No Charge of Battery    (Battery Full )
-      - Standby          # No Activity (Standby, peak shaving may be applicable)
+      - Charge Limit     # Charge with Solar only but Limited (No charging from Grid but lower then the Charge Maximum despite sufficient Solar)    
+      - Charge Solar     # Charge with Solar only (No charging from Grid), batteries will not discharge     
+      - NOM-B            # Self Consumption: Prevent Export by Charging of the Battery
+      - NOM-CS           # Zero Export, No Discharge of Battery (Battery Empty), Grid Activity, Solar Forecasted
+      - NOM-CN           # Zero Export, No Discharge of Battery (Battery Empty), Grid Activity, No Solar Forecasted
+      - NOM-D            # Zero Import, No Charge of Battery    (Battery Full ), Grid Activity
+      - Standby          # No Grid Activity (Standby, peak shaving may be applicable)
+      - NOM-CZ           # Zero Export, No Discharge of Battery (Battery Empty), No Grid Activity, Solar or No Solar Forecasted
+      - NOM-DZ           # Zero Import, No Charge of Battery    (Battery Full ), No Grid Activity
+      - NOM-Z            # Self Consumption: Prevent Import/Export by Discharging/Charging of the Battery (No Grid Activity)
       - Stop             # Stop the Battery (No Charge, Discharge or Peak Shave) - Currently not used by Helios
+      - Disabled         # Disabled (Battery Disabled or Battery Capacity is 0 or not available), Helios does not use the Battery
+      - Infeasible       # Helios Optimizer did not find a solution (there is no plan generated)
+      - Error            # Helios Optimizer Failed                  (there is no plan generated)
     initial: "unknown"  
 
   helios_optimizer_hbc_sub_strategy:
@@ -396,7 +413,7 @@ input_select:
       - Standby / peak shave # Standby, peak shave only. Requires power limits to be set!
       - Full stop        # Stop (dis)charging and disengage grid relay
     initial: "unknown"  
-
+ 
 ###########################################################################################################
 # INPUT_BOOLEAN
 ###########################################################################################################

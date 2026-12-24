@@ -23,13 +23,13 @@
 #   2026-11-30: JR: V0.97  Added a log file to helios that saves for each run the high level values of the payload and the length of the dictionaries, uses the new functions (max_size, count, header) of the raw_append_message
 #   2026-11-30: JR: v0.97  Reorganized the raw_append_message (before the raw_text_writer), added a max_size parameter, a header line and a message count, conditional header depending on message count 
 #   2026-11-30: JR  v0.97  Adapted the optimizer with extra strategies values to be able to distinguish between all model results
+#   2026-12-xx: JR: v0.98  Added in helios_common home assistant state values from batmgt/helios_hass, changed "xxx != None" in "(xxx is not None)", added convert_bool and is_bool, format_int and format_float (from batmgt_util), handle total_usage is None, removed file close()
+#   2026-12-20: JR: v0.98  Handle calculation of file size when file does not exist (no log file was written when not already existing on disk)
+#   2026-12-24: JR  v1.00  Finalize version 1 for 2027
 #   
 #   Remark: For the full helios history see helios_main.py
 #   
 # Warning: In Visual Studio this module exists in the helios_python folder of the Helios Optimizer Project and in Home Assistant in the /config/pyscript/helios_python folder.
-
-from re import I
-
 
 IMPORTS_FAILED2 = False
 try:
@@ -43,7 +43,7 @@ try:
     import itertools                              # for zip_longest
     import re                                     # for split
 
-    from typing   import TextIO                   # For DictWriter 
+    from typing   import TextIO, Any              # For DictWriter, Use Any instead of any (the function any()) for any type !!!!
     from datetime import datetime, timedelta
     from io       import TextIOWrapper
 except (ImportError, Exception) as e:
@@ -71,7 +71,10 @@ def get_scipy_version():
 #   import scipy # import the entire scipy module
 #   return scipy.__version__    
     from importlib.metadata import version # import the import library metadata 
-    return version("scipy")
+    try:
+        return version("scipy")
+    except:
+        return "Unknown"
 
 # Global Variables:
 PYTHON_VERSION             = get_python_version() # Determine the Python version only once
@@ -80,7 +83,7 @@ PYTHON_INFO                = get_python_info()    # Determine the Python version
 SCIPY_VERSION              = get_scipy_version()  # Determine the SciPy version only once (at load of the module) for performance reasons
 PERFORMANCE_ARRAY_MS: list = []                   # Global variable (is initialized for each run)
 ROUND_TIME_MSEC            = 1                    # Round float values for performance time in milliseconds at 1 decimals
-HELIOS_COMMON_NAME         = "Helios Common Functions"
+HELIOS_COMMON_NAME         = "Helios-Common"
 PRESS_ENTER                = "Press <ENTER> to continue ..." 
 PRESS_ANY_KEY              = "Press ANY key to continue ..." 
 PRESS_ESC_OR_KEY           = "Press <ESC> to EXIT or ANY other Key to continue ..." 
@@ -106,6 +109,27 @@ INSIGHT_PLAN        = 8         # Plan Arrays are created (from the Solver Varia
 INSIGHT_MAX         = 9         # Maximum Insight Level (All debug info is created)
 INSIGHT_OPTIONS     =[INSIGHT_OFF, INSIGHT_MIN, INSIGHT_LOW, INSIGHT_SUM, INSIGHT_PLAN, INSIGHT_MAX]
 
+# Abnormal State Internal Values (applicable to Battery States and House Power Surplus State, copied from _batmgt_config.py):
+INITIAL_STATE   = "Initial"     # Initial version of a state at load of the pyscript or before retrieval from Home Assistant
+UNKNOWN_STATE   = "Unknown"     # Unknown state  (Used when the SOC of a battery or the House Power Surplus are temporary not available)
+UNAVAIL_STATE   = "Unavailable" # Unavailable state (Serious problem with getting access)
+FAILED_STATE    = "Failed"      # Failed state   (Used when an exception occurs while calculating the state)
+NOT_FOUND_STATE = "NotFound"    # Not Found      (Set at the start of the calculation/lookup, indicates that no valid state has been found)
+NONE_STATE      = "None"        # None           (Set when a state is retrieved for a state name of None, only allowed for optional states/results), renamed from NONAME_STATE
+
+# Home Assistant Entity values (copied from _batmgt_config.py):
+HA_ON        = "on"             # Home Assistant switch value for On
+HA_OFF       = "off"            # Home Assistant switch value for Off
+BOOL_TRUE_VALUES  = ["true" , HA_ON , "yes", "1"]
+BOOL_FALSE_VALUES = ["false", HA_OFF, "no", "0", ""]
+
+HA_UNK       = "Unk"            # Home Assistant switch value not yet retrieved
+HA_UNKNOWN   = "unknown"        # Home Assistant Stae is temporary not known (e.g. at startup), processing can continue because the value may come available later
+HA_UNAVAIL   = "unavailable"    # Home Assistant State is unavailable due to a connection error with the device or other more serious problem, perhaps better stop processing
+HA_UN_LIST   = [HA_UNKNOWN, HA_UNAVAIL] # Home Assistant List of Undefined States (unknown or unavailable) for has_value
+HA_NOV_LIST  = [HA_UNKNOWN, HA_UNAVAIL, ""] # Home Assistant List of No Value States (unknown or unavailable or blank) for has_value_extra
+HA_FRNAME    = "friendly_name"  # Home Assistant attribute name for Friendly (Alternative) Name of a state 
+
 HA_TS_FORMAT = "%Y-%m-%d %H:%M:%S" # Format for timestamp attributes in Home Assistant
 HA_TS_SHORT  = "%Y-%m-%d %H:%M"    # Default Format for timestamp attributes 
 HA_TS_DATE   = "%Y-%m-%d"          # Default Format for date
@@ -125,7 +149,7 @@ PERMISSION_WARNING = "WARNING: The file may be IN USE by another application! Cl
 def input_chars(prompt: str = None, exit_on_escape: bool = False, multiple_chars: bool = True) -> str:
     """Get one or more characters from the keyboard and handle <ENTER> and <ESC> with an optional Exit."""
     str = "" # No Character(s) yet    
-    if (prompt != None): print(prompt) # Print the optional prompt (start with a space)
+    if (prompt is not None): print(prompt) # Print the optional prompt (start with a space)
 
     while multiple_chars or (len(str)==0): # Read a character (or multiple until <ENTER> or <ESC>)
         char = get_single_char() # Get single character (OS independent, replacing byte = msvcrt.getch())
@@ -185,7 +209,7 @@ def parse_version(version_str: str) -> tuple[int, ...]:
     clean_str = version_str.lstrip("vV").rstrip('abcdefghijklmnopqrstuvwxyz').strip() # Remove leading'v' or 'V' (for Version), trailing sub-versions (a..z) and strip leading and trailing spaces
     return tuple(map(int, clean_str.split(".")))
 
-def performance_count(t_prev: float = None, t_begin: float = None, phase: any = '?') -> tuple[float, int, int]: 
+def performance_count(t_prev: float = None, t_begin: float = None, phase: Any = '?') -> tuple[float, int, int]: 
     t_next = time.perf_counter() # Retrieve (next) performance counter
     phase_str = str(phase)
     if (t_prev is None):
@@ -201,9 +225,9 @@ def performance_count(t_prev: float = None, t_begin: float = None, phase: any = 
     #   _LOGGER.warning(f"Added: {PERFORMANCE_ARRAY_MS}")
     return t_next, t_begin, phase_time, total_time
 
-def convert_ts(value: any, field: str = 'unknown', default_ts: datetime = None, raise_error: bool = True, convert_none: bool = False) -> datetime:
+def convert_ts(value: Any, field: str = 'unknown', default_ts: datetime = None, raise_error: bool = True, convert_none: bool = False) -> datetime:
     """Validate a datetime or timestamp string value and return the default if invalid (or raise an exception)."""
-    if (value != None): 
+    if (value is not None): 
         if isinstance(value, datetime): # Already a datetime object?
             return value # Return the datetime object as is
         
@@ -219,7 +243,7 @@ def convert_ts(value: any, field: str = 'unknown', default_ts: datetime = None, 
 
     else: # No timestamp string provided?
         if (convert_none): # Convert None in the default?
-            if (default_ts != None): # Default provided?
+            if (default_ts is not None): # Default provided?
                 return default_ts # Return the default when value is None
             else: # No default provided
                 return datetime.now() # No value provide as default so return the current timestamp
@@ -240,11 +264,11 @@ def convert_int(value, field: str = 'unknown', default_int: int = 0, raise_error
         error_message = f"Invalid integer value={value} for field='{field}'!"
     else: # integer provided (as string or as integer)
         int_value = int(value) # Convert to integer
-        if (min != None) and (int_value < min): # Integer too small
+        if (min is not None) and (int_value < min): # Integer too small
             error_message = f"Integer value={value} for '{field}' is below minimum {min}!"
-        elif (max != None) and (int_value > max): # Integer too large
+        elif (max is not None) and (int_value > max): # Integer too large
             error_message = f"Integer value={value} for '{field}' is above maximum {max}!"
-        elif (allowed_values != None) and isinstance(allowed_values, (list, tuple, set)) and (int_value not in allowed_values): # Integer not in allowed values
+        elif (allowed_values is not None) and isinstance(allowed_values, (list, tuple, set)) and (int_value not in allowed_values): # Integer not in allowed values
             error_message = f"Integer value={value} for '{field}' not in allowed values {allowed_values}!"
         else: # Valid Integer
             return int_value # Return the Valid Integer
@@ -256,6 +280,25 @@ def convert_int(value, field: str = 'unknown', default_int: int = 0, raise_error
         _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Convert-Int]: {error_message}!")
         return default_int # Conversion failed so returning the default integer value
 
+def convert_bool(value, field: str = 'unknown', default_bool: bool = False, raise_error: bool = True, allow_none = False) -> bool:
+    """Validate a boolean value and raise an error if invalid."""
+    if (allow_none) and value is None:
+        return None # Default None allowed
+    elif not is_bool(str(value)):
+        error_message = f"Invalid boolean value={value} for field='{field}'!"
+    else: # Boolean provided (as string or bool)
+        if (str(value).lower() in BOOL_TRUE_VALUES): # Includes Boolean True since str(True) is 'True'
+            return True
+        elif (str(value).lower() in BOOL_FALSE_VALUES):  # Includes Boolean False since str(True) is 'True'
+            return False
+
+    # Error found in boolean conversion:
+    if raise_error: # Raise an exception for an error?
+        raise TypeError(error_message)
+    else: # Log an error and return the default
+        _LOGGER.error(f"[{HELIOS_COMMON_NAME}-Convert-Bool]: {error_message}")
+        return default_bool # Conversion failed so returning the default bool value
+
 def convert_float(value, field: str = 'unknown', default_float: float = 0.0, raise_error: bool = True, min: float = None, max: float = None, allow_none = False, factor: float = 1.0, decimals: int = None) -> float:
     """Validate a float value and raise an error if invalid. When specified check the minimum and maxium."""
     if (allow_none) and value is None:
@@ -264,12 +307,12 @@ def convert_float(value, field: str = 'unknown', default_float: float = 0.0, rai
         error_message = f"Invalid float value={value} for field='{field}'!"
     else: # Float provided (as string or as float)
         float_value = float(value) if factor is None else factor * float(value) # convert to a float and apply the optional factor
-        if (min != None) and (float_value < min): # Float too small
+        if (min is not None) and (float_value < min): # Float too small
             error_message = f"Float value={value} for '{field}' is below minimum {min}!"
-        elif (max != None) and (float_value > max): # Float too large
+        elif (max is not None) and (float_value > max): # Float too large
             error_message = f"Float value={value} for '{field}' is above maximum {max}!"
         else: # Valid Float!
-            if (decimals != None): # Rounding needed?
+            if (decimals is not None): # Rounding needed?
                 float_value = round(float_value, decimals) # Round the float to the specified decimals (digit after the dot)
             return float_value # Return the Valid Float
 
@@ -283,6 +326,14 @@ def convert_float(value, field: str = 'unknown', default_float: float = 0.0, rai
 def is_int(value):
     """Validate an integer value."""
     return str(value).isdecimal() 
+
+def is_bool(value):
+    """Validate a boolean value."""
+    cleaned_value = value.strip().lower()
+    if (cleaned_value in BOOL_TRUE_VALUES) or (cleaned_value in BOOL_FALSE_VALUES):
+        return True
+    else:
+        return False # Each other value is not a boolean
 
 def is_float(value):
     """Validate a float value."""
@@ -299,6 +350,84 @@ def parse_float_value(value: str):
     else:
         return value
 
+# Format an integer
+# Moved from _batmgt_util.py
+def format_int(value, length = 5, int_adder = None, accept_ha_unknowns = False, accept_float = False, accept_string = False, name = None):
+    """
+    Format an integer or float as a right aligned integer string with the specified length (always return a string).
+    None is valid value for an integer that is not yet initialized and will return "None" or shorter when needed
+    Other invalid strings will be returned as is or shorted when needed
+    """ 
+    raw_str = str(value) # Convert the value into something that is a string 
+    if (value is None): # Valid value 
+        raw_str = "None"
+    elif accept_ha_unknowns and (value in [HA_UNKNOWN, HA_UNAVAIL]):
+        raw_str = value # Use the string as is since this are expected HA values when a attribute is temporarily not available
+    else: # for all others try to convert to an integer and throw an exception when it fails (but still return the value as a string)
+        name_str = name if (name is not None) else "value"
+        try:
+            int_adder = str(int_adder) if int_adder is not None else ''
+            if isinstance(value, int): # Already a real integer (As it should be)?
+                return "{:>{width}d}{adder}".format(value, width=length, adder=int_adder) # Return the right aligned integer with the specified length (but do NOT shorten the width when the integer is to big!)   
+            elif accept_float and isinstance(value, float): # Floats are accepted and already a real float (Sometimes floats are also ok)
+                return "{:>{width}d}{adder}".format(round(value), width=length, adder=int_adder) # Return the right aligned rounded float with the specified length (but do NOT shorten the width when the integer is to big!)   
+            elif accept_string: # Strings are accepted and will be converted to an integer
+                int_value = int(float(value)) # Try to convert the provided value to an integer when possible (But this should not really happen) 
+                return "{:>{width}d}{adder}".format(int_value, width=length, adder=int_adder) # Return the right aligned integer 
+            else: # Invalid Type (NOT an acceptable integer, float or string format)
+                error_msg = f"Invalid type (not an integer) for {name_str}={value} with length={length}"
+                log.error(f"Pyscript Format Integer Error: {error_msg}")
+                return "{:<{width}s}~".format(str(value), width=length-1) # Return the full string value Left (NOT Right) aligned with a tile (~) to indicate that this value was not valid
+            
+        except (Exception) as e:
+            error_msg = f"Failed to format {name_str}={value} as an integer with length={length}: {e}"
+            log.error(f"Pyscript Format Integer Exception: {error_msg}")
+            return "{:>{width}s}!".format(str(value), width=length-1) # Return the full string value with an exclamation mark (!) to indicate that the conversion failed
+    
+    # An acceptable non integer value (e.g. None or HA Unknown) was received and will be formatted right aligned within the specified length
+    if (len(raw_str) > length): # raw string (e.g. "None", "unknown", "unavailable" or any other invalid integer string) is too long
+        return raw_str[:length] # Shorten the raw string to the requested length
+    else:    
+        return "{:<{width}s}".format(raw_str, width=length) # Left (NOT Right) align the raw string using the specified length
+   
+# Format a float
+# Moved from _batmgt_util.py
+def format_float(value, length = 5, decimals = 2, float_adder = None, accept_ha_unknowns = False, accept_string = False, name = None):
+    """
+    Format a float as a right aligned float string with the specified length and decimals (always return a string).
+    None is valid value for a float that is not yet initialized and will return "None" or shorter when needed
+    Other invalid strings will be returned as is or shorted when needed
+    """ 
+    raw_str = str(value) # Convert the value into something that is a string
+    if (value is None): # Valid value 
+        raw_str = "None"
+    elif accept_ha_unknowns and (value in [HA_UNKNOWN, HA_UNAVAIL]):
+        raw_str = value # Use the string as is since this are expected HA values when a attribute is temporarily not available
+    else: # for all others try to convert to an integer and throw an exception when it fails (but still return the value as a string)
+        name_str = name if (name is not None) else "value"
+        try:
+            float_adder = str(float_adder) if (float_adder is not None) else ''
+            if isinstance(value, int) or isinstance(value, float): # Already a float or an integer (As it should be)?
+                return "{:>{width}.{dec}f}{adder}".format(value, width=length, dec=decimals, adder=float_adder) # Return the right aligned float with the specified length (but do NOT shorten the width when the float is to big!)   
+            elif accept_string: # Strings are accepted and will be converted to a float
+                float_value = float(value) # Try to convert the provided value to a float when possible (But this should not really happen) 
+                return "{:>{width}.{dec}f}{adder}".format(float_value, width=length, dec=decimals, adder=float_adder) # Return the right aligned integer 
+            else: # Invalid Type (NOT an acceptable integer, float or string format)
+                error_msg = f"Invalid type (not a float) for {name_str}={value} with length={length} and decimals={decimals}"
+                log.error(f"Pyscript Format Float Error: {error_msg}")
+                return "{:<{width}s}~".format(str(value), width=length-1) # Return the full string value Left (NOT Right) aligned with a tile (~) to indicate that this value was not valid
+            
+        except (Exception) as e:
+            error_msg = f"Failed to format {name_str}={value} as a float with length={length} and dec={decimals}: {e}"
+            log.error(f"Pyscript Format Float Exception: {error_msg}")
+            return "{:>{width}s}!".format(str(value), width=length-1) # Return the full string value with an exclamation mark (!) to indicate that the conversion failed
+    
+    # An acceptable non integer value (e.g. None or HA Unknown) was received and will be formatted right aligned within the specified length
+    if (len(raw_str) > length): # raw string (e.g. "None", "unknown", "unavailable" or any other invalid integer string) is too long
+        return raw_str[:length] # Shorten the raw string to the requested length
+    else:    
+        return "{:<{width}s}".format(raw_str, width=length) # Left (NOT Right) align the raw string using the specified length
+        
 # Format the datetime using a format string:
 def datetime_string(dt: datetime = datetime.now(), dt_format: str = HA_TS_FORMAT): return dt.strftime(dt_format)
 def datetime_short (dt: datetime = datetime.now(), dt_format: str = HA_TS_SHORT ): return datetime_string(dt, dt_format)
@@ -366,7 +495,7 @@ def check_and_extend_size(
     If the array is None then None will be returned!
     """
     FUNCT_NAME  = "check_and_extend_size"
-    array_size  = len(data_array) if (data_array != None) and isinstance(data_array, list) else None
+    array_size  = len(data_array) if (data_array is not None) and isinstance(data_array, list) else None
 
     # 1. Check if data array already has the correct size (or larger) or is empty:
     if (data_array is None): # None specified (this is allowed)
@@ -443,7 +572,7 @@ def resample(data_array: list, step_in: int, step_out: int, name: str = "unknown
     # 1. Data array already has the correct size or is empty:
     if (data_array is None) or (len(data_array) == 0) or (step_in is None) or (step_in == step_out):
 #       return list(data_array) # No changes required
-        return list(data_array) if data_array else None # No changes required, JR2026-10-29: Removed the list conversion for data_array is None
+        return list(data_array) if (data_array is not None) else None # No changes required, JR2026-10-29: Removed the list conversion for data_array is None
 
     # 2. Convert the incoming array to a np array:
     np_data_array = np.array(data_array, dtype=dtype)
@@ -474,7 +603,7 @@ def resample(data_array: list, step_in: int, step_out: int, name: str = "unknown
 #       _LOGGER.debug(f"[{HELIOS_COMMON_NAME}-Resample]: Result Sum is {result_array.sum()}")
 
     # Round result if decimals is specified
-    if (decimals != None):
+    if (decimals is not None):
         result_array = np.round(result_array, decimals)
 
     _LOGGER.warning(f"[{HELIOS_COMMON_NAME}-Resample]: {name} array[{len(data_array)}] from step size {step_in} to {step_out}, New Length={len(result_array)} steps!")
@@ -484,7 +613,7 @@ def resample(data_array: list, step_in: int, step_out: int, name: str = "unknown
 SPLIT_PATTERN = re.compile(r'[,;|]') # split with , ; | space or tab (multiple spaces or tabs count as one separator)
 BRACKETS = '[](){}<>'
 # Generate a forecast based upon the usage spread and the total daily usage
-def generate_forecast_for_distribution(total_usage: float, usage_distr: any, expected_sizes: list = None, name: str = "unknown-distribution", raise_error: bool = True, decimals: int = 4) -> list:
+def generate_forecast_for_distribution(total_usage: float, usage_distr: Any, expected_sizes: list = None, name: str = "unknown-distribution", raise_error: bool = True, decimals: int = 4) -> list:
     """
     Converts a total usage using a usage distribution (profile) into a concrete usage forecast
     scaled to a target total usage value.
@@ -514,7 +643,7 @@ def generate_forecast_for_distribution(total_usage: float, usage_distr: any, exp
     if not isinstance(usage_distr, list): # Is the usage distribution (now) a list
         error_message = f"Invalid '{name}' Distribution {str(usage_distr)}, NOT a valid List!"
 
-    elif (expected_sizes != None) and not (len(usage_distr) in expected_sizes): # Does the usage distribution have an expected size?
+    elif (expected_sizes is not None) and not (len(usage_distr) in expected_sizes): # Does the usage distribution have an expected size?
         error_message = f"Invalid '{name}' Distribution Array Size {len(usage_distr)}, The LENGTH of the array is expected to be in {expected_sizes}!"
 
     else: # Found a usage distribution list with an expected size!
@@ -533,7 +662,7 @@ def generate_forecast_for_distribution(total_usage: float, usage_distr: any, exp
         distr_sum = np.sum(distr_arr)
     
         # Prevent division by zero if the spread profile consists entirely of zeros
-        if distr_sum == 0:
+        if distr_sum == 0 or (total_usage is None):
             forecast_arr = np.zeros_like(distr_arr) # All zeros
         else:
             # Normalize the usage spread (usage profile) by dividing by the sum of the spread
@@ -567,7 +696,7 @@ def list_index_diff(old_list1, new_list2, path = None, max_float_diff: float  = 
         elif i >= len(old_list1): # Is the value not in old_list1?
             diff[i+1] = ("Added in List", new_list2[i])
         elif isinstance(old_list1[i], list) and isinstance(new_list2[i], list): # Are this list values?
-            prefix = f"{path}-list" if (path != None) else f"list"
+            prefix = f"{path}-list" if (path is not None) else f"list"
             nested_list = list_index_diff(old_list1[i], new_list2[i], path=prefix, max_float_diff=max_float_diff)
             if nested_list:
                 diff[i+1] = nested_list
@@ -603,10 +732,10 @@ def list_key_diff(list1, list2, path = None):
 # dict1 is the newer dictionary and dict2 is the old dictionary
 # Excluded keys typically contain fields like start_date or execution_time
 def dict_diff(old_dict1, new_dict2, excluded_keys = [], list_type = "list", path = None):
-#   _LOGGER.warning("Comparing Dictionary" + (f" for {path}:" if (path != None) else " for Root:"))
+#   _LOGGER.warning("Comparing Dictionary" + (f" for {path}:" if (path is not None) else " for Root:"))
     diff = {}
     for k in old_dict1.keys() | new_dict2.keys():
-        prefix = f"{path}-{k}" if (path != None) else f"{k}"
+        prefix = f"{path}-{k}" if (path is not None) else f"{k}"
         if not k in excluded_keys:
             if k not in old_dict1:
                 diff[k] = ("Add in Dict", new_dict2[k])
@@ -673,7 +802,7 @@ def convert_json_to_dict(json_str: str, raise_error: bool = False) -> dict:
     """Convert a JSON string string back to a dictionary."""
     dict_data = None
     try:
-        dict_data = json.loads(json_str, object_hook=datetime_parser) if json_str else None
+        dict_data = json.loads(json_str, object_hook=datetime_parser) if (json_str is not None) else None
     
     except Exception as e:
         if (raise_error):
@@ -688,14 +817,14 @@ def convert_json_to_dict(json_str: str, raise_error: bool = False) -> dict:
 def convert_dictoflists_to_listofdicts_old(data_dict: dict[list], column_delimiter = ';', suppress_empty: bool = True) -> list[dict]:
     # All keys that do not have a value of None (The value is none when the list of step values is not available)
     # e.g. { timestamp[..], 'strategy': [..], ev_charge_kw: None, 'boiler_charge_kw': [..] } -> ['timestamp', 'strategy', 'boiler_charge_kw']
-    headers = [key for key, val in data_dict.items() if (suppress_empty is False) or (val != None)] # Only the array keys which have an array
+    headers = [key for key, val in data_dict.items() if (suppress_empty is False) or (val is not None)] # Only the array keys which have an array
 
 #   # Swap the columns and rows (but only when the column has content): dict[list] -> list[dict]
     # e.g. { timestamp['2026-09-08 12:00', '2026-09-8 12:15'], 'strategy': ['sell', 'charge'], ev_charge_kw: None } -> [{'timestamp': '2026-09-08 12:00', 'strategy': 'sell'}, {'timestamp': '2026-09-08 12:15', 'strategy': 'charge'}]
     dict_rows = [
         dict(zip(headers, row_values)) 
         for row_values in itertools.zip_longest(
-            *[list(val) for val in data_dict.values() if  (suppress_empty is False) or (val != None)],
+            *[list(val) for val in data_dict.values() if  (suppress_empty is False) or (val is not None)],
             fillvalue=None  # Fills shorter arrays with None
         )
     ]
@@ -829,7 +958,7 @@ def raw_file_writer(path: str, content: str, folder: str = None, newline = "", e
 #       with open(path, "w", newline="", encoding="utf-8") as f: # Open for replace ("w")
         with raw_open_file_for_replace(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for replace ("w")
             char_count = f.write(content) # replace the content of the file with the new text
-            f.close() # close the file to ensure the content is written to disk
+#           f.close() # close the file to ensure the content is written to disk (with closes the file already)
 
     except PermissionError as e:
         error_message = repr(e)
@@ -904,7 +1033,7 @@ def raw_list_reader(path: str, folder: str = None, newline = "", encoding = "utf
     except Exception as e:
         error_msg = f"File Read Failed: {str(e)}" # Read Failed
 
-    if error_msg:
+    if (error_msg is not None):
         if raise_error: 
             raise OSError(error_msg) # Raise an OSError for each IO exception!
         else:
@@ -928,13 +1057,13 @@ def raw_csv_writer(path: str, row_list: list[dict], headers: list = None, row_ke
                first_row = row_list[0][row_key] if row_key else row_list[0] # Get the first row
                headers = first_row.keys() # Use the first row to get the headers 
 
-            if (headers != None):
+            if (headers is not None):
                 # 'w' is for write/replace, existing file are opened for writing at the start of the file. 
 #               with open(path, "w", newline=newline, encoding=encoding) as f: # Open for replace ("w")
                 with raw_open_file_for_replace(path, folder=folder, newline=newline, encoding=encoding) as f: # Open for replace ("w")
                     writer = csv.DictWriter(f, fieldnames=headers, delimiter=column_delimiter, extrasaction=extrasaction) # Create the Dictionary Writer for the file with the field names
     
-                    if (headers != None) and (len(headers) > 0):
+                    if (headers is not None) and (len(headers) > 0):
                         writer.writeheader() # Write the header based upon the fieldnames
                         row_count += 1
     
@@ -942,7 +1071,7 @@ def raw_csv_writer(path: str, row_list: list[dict], headers: list = None, row_ke
                         # Write a line for each row (=dictionary) in the table (=list of rows)
                     #   writer.writerows(row_list)
                         for row in row_list:
-                            writer.writerow(row[row_key] if (row_key != None) else row) # write the table row
+                            writer.writerow(row[row_key] if (row_key is not None) else row) # write the table row
                             row_count += 1
                     else:
                         f.write('No Data Available')
@@ -1010,7 +1139,7 @@ def raw_json_reader(path: str, folder: str = None, raise_error: bool = False) ->
     except Exception as e: # Could not parse the json string (invalid format)
         error_msg = f"JSON Read Failed for {path}: {str(e)}" # Parsing Failed
 
-    if error_msg is not None:
+    if (error_msg is not None):
         if raise_error: 
             raise ValueError(error_msg)
         else:
@@ -1033,7 +1162,7 @@ def raw_file_reader(path: str, folder: str = None, newline = "", encoding = "utf
     except Exception as e:
         error_msg = f"File Read Failed: {str(e)}" # Read Failed
 
-    if error_msg:
+    if (error_msg is not None):
         if raise_error: 
             raise OSError(error_msg) # Raise an OSError for each IO exception!
         else:
@@ -1067,5 +1196,10 @@ def raw_full_path(path: str, folder: str = None):
     return path if folder is None else os.path.join(folder, path) # Add the folder to the path when specified 
 
 # Determine the current file size of the specified file
-def raw_file_size(path: str, folder: str = None):
-    return os.path.getsize(raw_full_path(path, folder))
+def raw_file_size(path: str, folder: str | None = None) -> int:
+    """Return file size in bytes, or 0 if the file does not exist yet."""
+    try:
+        return os.path.getsize(raw_full_path(path, folder))
+    except OSError:
+        return 0 # Return 0 for none existing file
+
