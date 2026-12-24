@@ -236,6 +236,13 @@ The insight mode will also make some additional (debug and trace) information av
   <br>If you specify 1 for the first hour (00:00-01:00) and 3 for the 7th hour (06:00-07:00) this only means that you are using 3x times more energy in the 7th hour.
   <br>Remark: The sum of the 24 numbers does not have to be the same as the daily usage.
 
+-- **Optimizer Price Interface:** Determines if multiple prices can be retrieved from the HBC(+) Source Price Data.
+The default interface is **HBC** which means that 3 prices ('price' (import), 'sell' (export) and 'market') can be used from the Source Price Data.
+<br>Typically use **HBC** as interface since this will work when only one price is available (for HBC or HBC+ without Grid Clock) 
+and when 3 prices are available (for HBC+ with Grid Clock).
+If only one price is available in the Source Price Data then Helios will always automatically calculate/derive the other prices using its internal provider profiles.
+<br>Use **HBC-Legacy** if you want to use only one price (from the 'price' field) in the Source Price Data and have Helios calculate/derive the other prices using its internal provider profiles.
+
 - **Price Type used in HBC:** Specify which Price Type is used for the **Tarif Data Source** in HBC.
   <br>Helios will derive the other prices from the **HBC Dynamic Price Data** and needs to now which Price Type is used in HBC.
   - **Import** Prices (**Default**): Price applicable for importing energy from the grid (ct/kWh) 
