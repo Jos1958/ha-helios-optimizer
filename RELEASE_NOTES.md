@@ -16,7 +16,7 @@
 - Helios Power for Charging and Discharging made available to HBC-Plus 
 - Improved the Installation Manual (included HBC-plus info and simplified the procedure)
 - Helios Strategy Flow no longer needed for HBC-Plus (still required for HBC)
-- Test with HBC 5.14.1 HBC+ 1.3.2
+- Test with HBC 4.15.1 and HBC+ 1.3.2
 **Fixes:**
 - Removed the 'update_interval: 5' from both graphs since it does not seem to be necessary anymore with ApexCharts v2.5.1
 - Removed the strategy serie from the 'Prices and Strategy' Graph since it is only used in the tooltip which retrieves its own data using hass
