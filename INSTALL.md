@@ -222,6 +222,7 @@ select for **Charge until** and **Sell until** the option **state of charge**.
   - for HBC+ a **Stop discharging at** and **Stop charging at** SoC%
 <b>The overall percentages of these individual SoC% values must be in inline with the overall **Battery SoC Min** and **Battery SoC Max** parameters of Helios.
 
+## Helios Optimizer Dashboard
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   
 ## HACS/Marketplace: 
