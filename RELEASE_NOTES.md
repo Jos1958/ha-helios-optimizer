@@ -16,7 +16,7 @@
 - Helios Power for Charging and Discharging made available to HBC-Plus 
 - Improved the Installation Manual (included HBC-plus info and simplified the procedure)
 - Helios Strategy Flow no longer needed for HBC-Plus (still required for HBC)
-- Test with HBC 4.15.1 and HBC+ 1.3.2
+- Tested with HBC 4.15.1 and HBC+ 1.3.2
 **Fixes:**
 - Removed the 'update_interval: 5' from both graphs since it does not seem to be necessary anymore with ApexCharts v2.5.1
 - Removed the strategy serie from the 'Prices and Strategy' Graph since it is only used in the tooltip which retrieves its own data using hass
@@ -31,7 +31,7 @@
 - **Not updated:** 
   - Banner Files (jpeg), 
   - Node-Red Helios Strategy Flow (json) for HBC 
-  <br>**VERY IMPORTANT**: Do **NOT** Install the Helios Flow in HBC+,
+  <br>**VERY IMPORTANT**: Do **NOT** Install the Helios Flow in HBC+
 **Prerequisite:** Upgrade first to HA 2026.11 or higher for the latest Forecast.Solar Service
 **Detailed Upgrade Instructions:** see [Helios Optimizer Installation - Upgrade](INSTALL.md#upgrade).
 
