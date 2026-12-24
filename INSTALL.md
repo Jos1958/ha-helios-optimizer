@@ -217,9 +217,10 @@ and in the **Price Marks Visualization** Table (HBC-Tab: **Timed/Dynamic** in In
 select for **Charge until** and **Sell until** the option **state of charge**.
 <br>The **Charge until Soc** and **Sell until SoC** must be inline with the **Battery SoC Max** and **Battery SoC Min** parameters of Helios.
 - On the HBC **'Advanced Settings'** Tab (under 'Marstek Mx') or the HBC+ **Batteries** Tab (under 'Marstek Mx - Settings'):
-<br>Specify for each 'Marstek Mx' for HBC a **Cutoff capacity** for discharging and charging 
-or for HBC+ a **Stop discharging at** and **Stop charging at** in such a way that the total SoC values are
-in inline with the overall **Battery SoC Min** and **Battery SoC Max** parameters of Helios.
+<br>Specify for each 'Marstek Mx' 
+  - for HBC a **Cutoff capacity** SoC% for discharging and charging or
+  - for HBC+ a **Stop discharging at** and **Stop charging at** SoC%
+<b>The overall percentages of these individual SoC% values must be in inline with the overall **Battery SoC Min** and **Battery SoC Max** parameters of Helios.
 
 ![Helios Optimizer Dashboard](images/HeliosDashboard.jpeg)
   
