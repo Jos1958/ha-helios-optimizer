@@ -40,6 +40,7 @@ Access via a Samba share to your Home Assistant drive works best but using the F
 
 ### File and Folder Overview on GitHub:
 ```text
+V = File to copy;  ! = Folder to create;  [xxxx] = Folder name;  <HomeAssistant> = Home Assistant Root folder
     <HomeAssistant>                      - Already exist for your HA installation (sometimes called: <config>)
   ! ├──[packages]                        - Home Assistant Packages Folder: Should already exist for HBC or HBC+
   - │  ├─house_battery_control.yaml      - Home Battery Control (HBC) package file: Should already exist
@@ -206,7 +207,7 @@ input_select:
 - Price data must be displayed in the **Price** Graph (HBC-Tab: Timed/Dynamic, HBC+-Tab: Home) 
 and in the **Price Marks Visualization** Table (HBC-Tab: **Timed/Dynamic** in Insight Mode, HBC+-Tab: **Home-Prices**).
 - Sometimes it is necessary to adapt the **Data source settings** Node in the **Node-RED flow** of HBC **Strategy Dynamic** or HBC+ **Strategy Price** for your specific data provider.
-- **Please Note:** Helios **cannot** run without (recent) price data in HBC!
+- **Please Note:** Helios **cannot** run without (recent) price data in HBC or HBC+!
 - HBC will only apply the plan calculated by the Helios Optimizer as a Sub-Strategy when you select the **Helios** strategy in HBC(+)!
 - On the HBC **'Charge/Sell'** Tab or the HBC+ **Home-Strategies** Tab (Only for Control Mode is **Manual** under 'Charge and Sell Strategies') 
 select the overall **'state of charge'** for 'Charge until' and 'Sell until'
