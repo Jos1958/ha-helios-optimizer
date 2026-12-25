@@ -2,7 +2,7 @@
 [Readme](README.md) - [Documentation](DOC.md) - [Why LP](docs/WHY.md) - [Strategy](docs/STRATEGY.md) - [FAQ](docs/FAQ.md) - [Install](INSTALL.md) - **Release Notes** - [License](LICENSE "GitHub Docs")
 <br>![Helios Calculator](images/HeliosOptimizerBanner.jpeg)
 
-## 1.0.0 (2026-12-26) 
+## 1.0.1 (2026-12-26) 
 **New Functionality
 - Improved the strategy explanation text, split some strategies and added some special strategies (e.g. Infeasible, Error, Disabled)
 - Conversion Table for the Helios Strategy to the Helios Sub-strategy for HBC (including fallback to self-consumption for errors)
